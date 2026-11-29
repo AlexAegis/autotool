@@ -1,23 +1,73 @@
 import type { AutotoolElementValidator, ElementError } from 'autotool-plugin';
 import { minimatch } from 'minimatch';
+import { isAbsolute, posix, relative, resolve, sep } from 'node:path';
+import { getErrorSourcesFromPackageElement } from './helpers/get-error-source.function.js';
+
+const isWithinDirectory = (directoryPath: string, candidatePath: string): boolean => {
+	const rel = relative(directoryPath, candidatePath);
+	return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+};
+
+const normalizePosixTarget = (rawPath: string): string => {
+	return posix.normalize(rawPath.replaceAll('\\', '/')).replace(/^\.\//, '').replace(/\/+$/, '');
+};
+
+const matchesWorkspacePatterns = (
+	normalizedTarget: string,
+	workspacePackagePatterns: string[],
+): boolean => {
+	let matched = false;
+	for (const rawPattern of workspacePackagePatterns) {
+		const isNegated = rawPattern.startsWith('!');
+		const normalizedPattern = normalizePosixTarget(
+			isNegated ? rawPattern.slice(1) : rawPattern,
+		);
+		if (!normalizedPattern) {
+			continue;
+		}
+
+		const patternMatches =
+			minimatch(normalizedTarget, `${normalizedPattern}/**`, { dot: true }) ||
+			minimatch(normalizedTarget, normalizedPattern, { dot: true });
+		if (patternMatches) {
+			matched = !isNegated;
+		}
+	}
+	return matched;
+};
 
 /**
- * Checks for conflicts in the collected setup elements for all targets
+ * Checks that root-level elements do not target files inside workspace sub-packages.
  */
 export const validateRootElementNotModifyingPackages: AutotoolElementValidator = (
 	workspacePackageElementsByTarget,
 ) => {
-	const errors = [];
+	const errors: ElementError[] = [];
 
 	if (workspacePackageElementsByTarget.workspacePackage.packageKind === 'root') {
-		// TODO: Detect this in a dedicated function and test it!
-		// TODO: Add verifications to the plugins too!
+		const rootPath = resolve(workspacePackageElementsByTarget.workspacePackage.packagePath);
+		const innerPackagePaths = workspacePackageElementsByTarget.allWorkspacePackages
+			.filter((workspacePkg) => workspacePkg.packageKind !== 'root')
+			.map((workspacePkg) => resolve(workspacePkg.packagePath));
 		const workspacePackagePatterns =
 			workspacePackageElementsByTarget.workspacePackage.workspacePackagePatterns;
+
 		const elementsTargetingInsideAPackage = Object.entries(
 			workspacePackageElementsByTarget.targetedElementsByFile,
 		).flatMap(([target, elements]) => {
-			return workspacePackagePatterns.some((pattern) => minimatch(target, pattern + '/**'))
+			const normalizedTarget = normalizePosixTarget(target);
+			const resolvedTarget = resolve(rootPath, normalizedTarget);
+
+			const targetsKnownInnerPackage = innerPackagePaths.some((innerPackagePath) =>
+				isWithinDirectory(innerPackagePath, resolvedTarget),
+			);
+
+			const matchesWorkspacePattern = matchesWorkspacePatterns(
+				normalizedTarget,
+				workspacePackagePatterns,
+			);
+
+			return targetsKnownInnerPackage || matchesWorkspacePattern
 				? elements.map((element) => ({ element, target }))
 				: [];
 		});
@@ -27,13 +77,11 @@ export const validateRootElementNotModifyingPackages: AutotoolElementValidator =
 				...elementsTargetingInsideAPackage.map<ElementError>(
 					(elementTargetingInsideAPackage) => ({
 						code: 'ETRYINGTOMODIFYPKGFROMROOT',
-						message: 'A workspace level element tries to modify a a sub-package!',
-						workspacePackage: workspacePackageElementsByTarget.workspacePackage,
+						message: 'A workspace level element tries to modify a sub-package!',
 						targetFile: elementTargetingInsideAPackage.target,
-						sourceElements: [elementTargetingInsideAPackage.element.element],
-						sourcePlugins: elementTargetingInsideAPackage.element.sourcePlugin
-							? [elementTargetingInsideAPackage.element.sourcePlugin]
-							: [],
+						...getErrorSourcesFromPackageElement([
+							elementTargetingInsideAPackage.element,
+						]),
 					}),
 				),
 			);

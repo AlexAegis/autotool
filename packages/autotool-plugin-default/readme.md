@@ -1,88 +1,134 @@
 # [autotool-plugin-default](https://github.com/AlexAegis/autotool/tree/master/packages/autotool-plugin-default)
 
-[![npm](https://img.shields.io/npm/v/autotool-plugin-default/latest)](https://www.npmjs.com/package/@alexaegis/autotool-plugin-default)
+[![npm](https://img.shields.io/npm/v/autotool-plugin-default/latest)](https://www.npmjs.com/package/autotool-plugin-default)
 [![ci](https://github.com/AlexAegis/autotool/actions/workflows/cicd.yml/badge.svg)](https://github.com/AlexAegis/autotool/actions/workflows/cicd.yml)
 [![codacy](https://app.codacy.com/project/badge/Grade/a040168fa1e244debb0d1bbafcace38f)](https://app.codacy.com/gh/AlexAegis/autotool/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![codecov](https://codecov.io/gh/AlexAegis/autotool/branch/master/graph/badge.svg?token=kw8ZeoPbUh)](https://codecov.io/gh/AlexAegis/autotool)
 
-This plugin provides the default element executors and some validators. It is
-always included you don't need to install it separately.
+This plugin provides the default element executors and validators. It is always
+included, so you do not need to install it separately.
 
 ## Provided Element Executors
 
 ### PackageJsonElement
 
-Allows you to add and remove elements from a packageJson file. Will also sort it
-for you based on a preference. To delete an element, set it to `undefined`.
+Allows you to add and remove entries from a `package.json` file. It also sorts
+keys based on a preference. To delete an entry, set it to `undefined`.
 
 Example:
 
 ```ts
-// Add a build script to the package json, and remove another if exists
+// Add a build script to package.json, and remove another if it exists
 {
-  type: 'packageJson',
-  data: {
-    scripts: {
-      build: 'vite',
-      'build-but-legacy': undefined
-    }
-  }
+	executor: 'packageJson',
+	data: {
+		scripts: {
+			build: 'vite',
+			'build-but-legacy': undefined,
+		},
+	},
 }
 ```
 
-> It will also apply `prettier` formatting with your config on the package json.
-> Which means if you don't have prettier your file will come out using using a
-> simple 2 space formatting straight out of `JSON.stringify`.
+> It will also apply `prettier` formatting with your config on `package.json`.
+> If `prettier` is not available, the file is formatted using 2-space
+> indentation from `JSON.stringify`.
 
 ### FileCopyElement
 
-Copies a file that has been shipped with your plugin to the target location.
-It's important that the file that you are copying will be copied from the
-`node_modules` folder when it is executed at the user.
+Copies a file that has been shipped with your plugin to the target location. The
+source file is read from the plugin package under `node_modules` when executed
+in a consumer workspace.
 
-> If you can't ship the files you need to create, you can use a custom element
-> and create it manually.
+> If you cannot ship the files you need to create, you can use a custom element
+> and create them manually.
 
 Example:
 
 ```ts
 {
-  executor: 'fileCopy',
-  description: 'Create root prettierrc',
-  targetFile: '.prettierrc.cjs',
-  packageKind: 'root',
-  sourcePluginPackageName: packageJson.name, // import packageJson from '../package.json' with { type: 'json' };
-  sourceFile: join('static', 'prettierrc.cjs'), // import { join } from 'node:path';
-},
+	executor: 'fileCopy',
+	description: 'Create root prettierrc',
+	targetFile: '.prettierrc.cjs',
+	packageKind: 'root',
+	sourcePluginPackageName: packageJson.name, // import packageJson from '../package.json' with { type: 'json' };
+	sourceFile: join('static', 'prettierrc.cjs'), // import { join } from 'node:path';
+}
 ```
 
-This element will create a `.prettierrc.cjs` file at your workspace root.
+This element creates a `.prettierrc.cjs` file at your workspace root.
 
-You need to define a `sourceFile`, that's a relative path from your plugin
-package and `sourcePluginPackageName` which has to be your package's name. These
-two are needed to know where the file will end up at the consumers
-`node_modules` folder.
+You need to define `sourceFile`, a relative path inside your plugin package, and
+`sourcePluginPackageName`, which must match your package name so `autotool` can
+locate the file under `node_modules`.
 
-### CustomElement
+### FileSymlinkElement
 
-This is the simplest element. You define a function and are given the context
-all other elements have. The element it's applying (always itself), the target
-and the options containing data like if it's a `dryish` run, and the logger.
+Creates a relative symlink at the target location pointing to a file shipped
+with your plugin under `node_modules`. Re-running is idempotent when the
+existing symlink already points to the expected target.
+
+Example:
 
 ```ts
 {
-  executor: 'custom',
-  description: 'say hello to all public packages!',
-  packageJsonFilter: {
-    private: false,
-  },
-  apply: (_e, target, options) =>
-    options.logger.info('Hello', target.targetPackage.packageJson.name),
-},
+	executor: 'fileSymlink',
+	description: 'Link shared config file',
+	targetFile: '.editorconfig',
+	packageKind: 'root',
+	sourcePluginPackageName: packageJson.name,
+	sourceFile: join('static', 'editorconfig'),
+}
+```
+
+### FileRemoveElement
+
+Removes the target file(s) matching `targetFile` or `targetFilePatterns`.
+Multiple `fileRemove` elements targeting the same file are consolidated into a
+single removal.
+
+Example:
+
+```ts
+{
+	executor: 'fileRemove',
+	description: 'Remove obsolete config files',
+	targetFilePatterns: ['.eslintrc.*'],
+}
+```
+
+### CustomElement
+
+This is the simplest element. You define a function and receive the element,
+target metadata, and execution options (such as `dry` and `logger`).
+
+```ts
+{
+	executor: 'custom',
+	description: 'say hello to all public packages!',
+	packageJsonFilter: {
+		private: false,
+	},
+	apply: (_e, target, options) =>
+		options.logger.info('Hello', target.targetPackage.packageJson.name),
+}
 ```
 
 ## Provided Validators
 
+### Targets should not be outside of package
+
+Rejects elements whose `targetFile` resolves outside the target package
+directory, including absolute paths, `..` traversal, and parent directory
+symlinks escaping the package root (`ETARGETISOUTSIDE`).
+
 ### Elements for root should not target inside packages
 
-Use elements that are executing right at that package
+Rejects workspace-root elements that target files inside workspace sub-packages
+(`ETRYINGTOMODIFYPKGFROMROOT`). Use package-level elements instead.
+
+### No multiple copy and remove elements on the same target
+
+Rejects conflicting elements (`fileCopy`, `fileSymlink`, `packageJson`,
+`fileRemove`) targeting the same file when they cannot be consolidated into a
+single action (`EOVERWRITE`).

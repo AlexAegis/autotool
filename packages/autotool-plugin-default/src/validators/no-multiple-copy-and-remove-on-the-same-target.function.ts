@@ -1,8 +1,9 @@
 import { isNotNullish } from '@alexaegis/common';
 import type { AutotoolElementValidator, ElementError } from 'autotool-plugin';
+import { getErrorSourcesFromPackageElement } from './helpers/get-error-source.function.js';
 
 /**
- * Checks the target file is inside the workspacePackage
+ * Checks that no conflicting copy, symlink, packageJson, or remove elements target the same file.
  */
 export const validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget: AutotoolElementValidator =
 	(workspacePackageElementsByTarget) => {
@@ -28,19 +29,22 @@ export const validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget: Aut
 					normalizedRemoveElementCount +
 					copyAndSymlinkElements.length;
 
-				return elementCountAfterConsolidate > 1
-					? ({
-							code: 'EOVERWRITE',
-							message: `There are more than one elements trying to copy to or remove "${targetFile}"`,
-							targetFile,
-							sourceElements: copyAndSymlinkElements.map(
-								(packageElement) => packageElement.element,
-							),
-							sourcePlugins: copyAndSymlinkElements
-								.flatMap((packageElement) => packageElement.sourcePlugin)
-								.filter(isNotNullish),
-						} as ElementError)
-					: undefined;
+				if (elementCountAfterConsolidate <= 1) {
+					return undefined;
+				}
+
+				const conflictingElements = [
+					...copyAndSymlinkElements,
+					...packageJsonElements,
+					...fileRemoveElements,
+				];
+
+				return {
+					code: 'EOVERWRITE',
+					message: `There are more than one elements trying to copy to or remove "${targetFile}"`,
+					targetFile,
+					...getErrorSourcesFromPackageElement(conflictingElements),
+				} as ElementError;
 			})
 			.filter(isNotNullish);
 	};

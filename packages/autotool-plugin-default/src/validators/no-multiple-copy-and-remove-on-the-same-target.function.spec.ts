@@ -176,4 +176,72 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 
 		expect(result).toHaveLength(1);
 	});
+
+	it('should include all conflicting elements and deduplicated plugins for fileRemove + packageJson', async () => {
+		const removeFromPluginB: PackageResolvedElement = {
+			element: {
+				executor: 'fileRemove',
+				description: 'remove pkg',
+			} as AutotoolElementFileRemove,
+			sourcePlugin: { name: 'plugin-b' },
+			workspacePackage: rootWorkspacePackage,
+		};
+		const packageJsonFromPluginA: PackageResolvedElement = {
+			element: {
+				executor: 'packageJson',
+				description: 'edit pkg',
+				data: {},
+			} as AutotoolElementPackageJson,
+			sourcePlugin: { name: 'plugin-a' },
+			workspacePackage: rootWorkspacePackage,
+		};
+
+		const result = await validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget(
+			{
+				targetedElementsByFile: {
+					'package.json': [packageJsonFromPluginA, removeFromPluginB],
+				},
+				untargetedElements: [],
+				workspacePackage: rootWorkspacePackage,
+				allWorkspacePackages: [rootWorkspacePackage],
+				packageManager,
+			},
+			executorMap,
+			options,
+		);
+
+		expect(result).toHaveLength(1);
+		expect(result[0]?.code).toBe('EOVERWRITE');
+		expect(result[0]?.sourceElements).toEqual([
+			packageJsonFromPluginA.element,
+			removeFromPluginB.element,
+		]);
+		expect(result[0]?.sourcePlugins).toEqual([{ name: 'plugin-a' }, { name: 'plugin-b' }]);
+	});
+
+	it('should include fileRemove attribution when conflicting with fileCopy', async () => {
+		const removeFromPluginB: PackageResolvedElement = {
+			element: { executor: 'fileRemove' } as AutotoolElementFileRemove,
+			sourcePlugin: { name: 'plugin-b' },
+			workspacePackage: rootWorkspacePackage,
+		};
+
+		const result = await validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget(
+			{
+				targetedElementsByFile: {
+					foo: [elementCopy, removeFromPluginB],
+				},
+				untargetedElements: [],
+				workspacePackage: rootWorkspacePackage,
+				allWorkspacePackages: [rootWorkspacePackage],
+				packageManager,
+			},
+			executorMap,
+			options,
+		);
+
+		expect(result).toHaveLength(1);
+		expect(result[0]?.sourceElements).toEqual([elementCopy.element, removeFromPluginB.element]);
+		expect(result[0]?.sourcePlugins).toEqual([{ name: 'a' }, { name: 'plugin-b' }]);
+	});
 });

@@ -7,20 +7,36 @@ import type {
 	PackageManager,
 	WorkspacePackage,
 } from 'autotool-plugin';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autotoolElementFileSymlinkExecutor } from './file-symlink-element-executor.js';
 
+const createEnoent = (): NodeJS.ErrnoException => {
+	const error = new Error('ENOENT') as NodeJS.ErrnoException;
+	error.code = 'ENOENT';
+	return error;
+};
+
 const cpMock = vi.hoisted(() => vi.fn());
+const lstatMock = vi.hoisted(() => vi.fn());
 const mkdirMock = vi.hoisted(() => vi.fn());
 const readFileMock = vi.hoisted(() => vi.fn());
+const readlinkMock = vi.hoisted(() => vi.fn());
+const realpathMock = vi.hoisted(() => vi.fn((p: string) => Promise.resolve(p)));
+const statMock = vi.hoisted(() => vi.fn());
 const symlinkMock = vi.hoisted(() => vi.fn());
+const unlinkMock = vi.hoisted(() => vi.fn());
 
-vi.mock('fs/promises', () => {
+vi.mock('node:fs/promises', () => {
 	return {
 		cp: cpMock,
+		lstat: lstatMock,
 		mkdir: mkdirMock,
-		symlink: symlinkMock,
 		readFile: readFileMock,
+		readlink: readlinkMock,
+		realpath: realpathMock,
+		stat: statMock,
+		symlink: symlinkMock,
+		unlink: unlinkMock,
 	};
 });
 
@@ -98,6 +114,11 @@ describe('autotoolElementFileSymlinkCopyExecutor', () => {
 		allWorkspacePackages: [rootPackage, targetPackage],
 		packageManager,
 	};
+
+	beforeEach(() => {
+		statMock.mockResolvedValue({ isDirectory: () => false });
+		lstatMock.mockRejectedValue(createEnoent());
+	});
 
 	afterEach(() => {
 		vi.clearAllMocks();
