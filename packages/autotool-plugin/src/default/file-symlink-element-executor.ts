@@ -1,4 +1,4 @@
-import type { AutotoolElement } from 'autotool-plugin';
+import type { AutotoolElement } from '../types/autotool-element.interface.js';
 
 export interface AutotoolElementFileSymlink extends AutotoolElement<'fileSymlink'> {
 	sourceFile: string;

@@ -19,14 +19,14 @@ export interface UntargetedAutotoolElement<Executor extends string = string> {
 	description?: string | undefined;
 
 	/**
-	 * 'workspace' means this will only be applied to the root package, the
-	 * entire workspace. 'regular' means a normal package thats inside the
-	 * workspace. The default 'both' setting will apply the element to both
-	 * the entire workspace and all inner packages too.
+	 * 'root' means this will only be applied to the root package, the
+	 * entire workspace. 'regular' means a normal package inside the
+	 * workspace. The default 'all' setting applies the element to both
+	 * the workspace root and all inner packages.
 	 *
 	 * You can also set this at the plugin level.
 	 *
-	 * @default 'both'
+	 * @default 'all'
 	 */
 	packageKind?: AutotoolPluginElementPackageTargetKind | undefined;
 
@@ -102,6 +102,7 @@ export interface PackageResolvedElement<
 	element: ElementForPackage<Element>;
 	workspacePackage: WorkspacePackage;
 	sourcePlugin: AutotoolPluginObject<Element> | undefined;
+	sourcePlugins?: AutotoolPluginObject<Element>[] | undefined;
 }
 
 export type AppliedElement<Element extends UntargetedAutotoolElement = UntargetedAutotoolElement> =

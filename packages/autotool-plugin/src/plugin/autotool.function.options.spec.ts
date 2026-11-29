@@ -6,7 +6,7 @@ import {
 	type NormalizedAutotoolOptions,
 } from './autotool.function.options.js';
 
-describe('normalizeMemoizeOptions', () => {
+describe('normalizeAutotoolOptions', () => {
 	it('should have a default when not defined', () => {
 		expect(normalizeAutotoolOptions()).toEqual({
 			cwd: process.cwd(),
