@@ -107,18 +107,18 @@ describe('autotoolElementFileRemoveExecutor', () => {
 		expect(mockLogger.error).not.toHaveBeenCalled();
 	});
 
-	it('should not throw but log an error if removal failed for some other reason than the file not existing', async () => {
-		rmMock.mockImplementationOnce(() => {
-			// eslint-disable-next-line @typescript-eslint/no-throw-literal,@typescript-eslint/only-throw-error
-			throw { code: 'SOMETHINGELSE' };
-		});
+	it('should log an error and reject if removal fails for reasons other than ENOENT', async () => {
+		const error = { code: 'SOMETHINGELSE' };
+		rmMock.mockRejectedValueOnce(error);
 
-		await autotoolElementFileRemoveExecutor.execute(fakeResolvedElement, fakeTarget, {
-			cwd: 'root',
-			dry: false,
-			logger,
-			force: false,
-		});
+		await expect(
+			autotoolElementFileRemoveExecutor.execute(fakeResolvedElement, fakeTarget, {
+				cwd: 'root',
+				dry: false,
+				logger,
+				force: false,
+			}),
+		).rejects.toBe(error);
 
 		expect(rmMock).toHaveBeenCalled();
 		expect(mockLogger.info).toHaveBeenCalled();

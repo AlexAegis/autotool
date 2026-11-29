@@ -1,5 +1,5 @@
-import type { AutotoolElement } from 'autotool-plugin';
 import type { BuiltInParserName } from 'prettier';
+import type { AutotoolElement } from '../types/autotool-element.interface.js';
 
 export type Transformer = (content: string) => string;
 

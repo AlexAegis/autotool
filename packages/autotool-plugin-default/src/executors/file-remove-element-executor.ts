@@ -16,10 +16,11 @@ export const autotoolElementFileRemoveExecutor: AutotoolElementExecutor<Autotool
 					await rm(target.targetFilePathAbsolute);
 				}
 			} catch (error) {
-				if ((error as { code: string }).code === 'ENOENT') {
+				if ((error as { code?: string }).code === 'ENOENT') {
 					options.logger.info('nothing to remove');
 				} else {
 					options.logger.error('Failed to remove file!', error);
+					throw error;
 				}
 			}
 		},

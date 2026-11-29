@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile, stat } from 'node:fs/promises';
 
 export const AUTOTOOL_MARK = 'managed-by-autotool';
 
@@ -12,11 +12,34 @@ export const isManagedContent = (content: string, mark = AUTOTOOL_MARK): boolean
 };
 
 export const isManagedFile = async (path: string, mark = AUTOTOOL_MARK): Promise<boolean> => {
+	let stats;
+	try {
+		stats = await lstat(path);
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === 'ENOENT';
+	}
+
+	if (stats.isSymbolicLink()) {
+		try {
+			const targetStats = await stat(path);
+			if (!targetStats.isFile()) {
+				return false;
+			}
+			const content = await readFile(path, { encoding: 'utf8' });
+			return isManagedContent(content, mark);
+		} catch {
+			return false;
+		}
+	}
+
+	if (!stats.isFile()) {
+		return false;
+	}
+
 	try {
 		const content = await readFile(path, { encoding: 'utf8' });
 		return isManagedContent(content, mark);
 	} catch (error) {
-		// The file not exists error is the only one we treat as valid
 		return (error as NodeJS.ErrnoException).code === 'ENOENT';
 	}
 };

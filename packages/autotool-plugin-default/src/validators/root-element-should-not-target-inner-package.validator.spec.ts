@@ -103,4 +103,58 @@ describe('validateRootElementNotModifyingPackages', () => {
 
 		expect(result).toHaveLength(0);
 	});
+
+	it('should reject dotfiles and ./ prefixed targets inside inner packages', async () => {
+		const innerPackage: WorkspacePackage = {
+			packageJson: { name: 'pkg-a' },
+			packageJsonPath: '/project/packages/a/package.json',
+			packageKind: 'regular',
+			packagePath: '/project/packages/a',
+			packagePathFromRootPackage: 'packages/a',
+		};
+
+		const result = await validateRootElementNotModifyingPackages(
+			{
+				targetedElementsByFile: {
+					'packages/a/.eslintrc': [dummyElement],
+					'./packages/a/file': [dummyElement],
+				},
+				untargetedElements: [],
+				workspacePackage: rootWorkspacePackage,
+				allWorkspacePackages: [rootWorkspacePackage, innerPackage],
+				packageManager,
+			},
+			executorMap,
+			{ ...options, allWorkspacePackages: [rootWorkspacePackage, innerPackage] },
+		);
+
+		expect(result).toHaveLength(2);
+		expect(result[0]?.message).toBe('A workspace level element tries to modify a sub-package!');
+	});
+
+	it('should honor negation workspace patterns for both root files and negated subdirectories', async () => {
+		const rootWithNegation: WorkspacePackage = {
+			...rootWorkspacePackage,
+			workspacePackagePatterns: ['packages/*', '!packages/docs'],
+		};
+
+		const result = await validateRootElementNotModifyingPackages(
+			{
+				targetedElementsByFile: {
+					'root-file.txt': [dummyElement],
+					'packages/docs/readme.md': [dummyElement],
+					'packages/a/.eslintrc': [dummyElement],
+				},
+				untargetedElements: [],
+				workspacePackage: rootWithNegation,
+				allWorkspacePackages: [rootWithNegation],
+				packageManager,
+			},
+			executorMap,
+			options,
+		);
+
+		expect(result).toHaveLength(1);
+		expect(result[0]?.targetFile).toBe('packages/a/.eslintrc');
+	});
 });

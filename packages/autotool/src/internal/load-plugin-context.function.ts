@@ -5,6 +5,7 @@ import {
 	type AutotoolPluginObject,
 	type NormalizedAutotoolOptions,
 } from 'autotool-plugin';
+import defaultPlugin from 'autotool-plugin-default';
 import { createExecutorMap } from '../helpers/create-executor-map.function.js';
 import { isRootWorkspacePackage } from '../helpers/is-root-workspace-package.function.js';
 import type { AutotoolContext } from './autotool-context.type.js';
@@ -26,8 +27,13 @@ export const loadContext = async (
 		logger: options.logger.getSubLogger({ name: 'discoverPackageManager' }),
 	});
 
-	const installedPlugins = await findInstalledPlugins(options);
-	let plugins: AutotoolPluginObject<AutotoolElement>[] = await loadInstalledPlugins(
+	const installedPlugins = (await findInstalledPlugins(options)).filter(
+		(pluginPackageName) =>
+			pluginPackageName === defaultPlugin.name ||
+			!options.disabledPlugins.some((disabled) => disabled.test(pluginPackageName)),
+	);
+
+	const loadedPlugins: AutotoolPluginObject<AutotoolElement>[] = await loadInstalledPlugins(
 		installedPlugins,
 		{
 			...options,
@@ -37,11 +43,13 @@ export const loadContext = async (
 		},
 	);
 
-	const executorMap = createExecutorMap(plugins, options);
-	const validators = plugins.flatMap((plugin) => plugin.validators ?? []);
-	options.logger.trace('executors loaded:', [...executorMap.keys()]);
+	const plugins = loadedPlugins.filter((plugin) =>
+		autotoolPluginFilterPredicate(plugin.name, options),
+	);
 
-	plugins = plugins.filter((plugin) => autotoolPluginFilterPredicate(plugin.name, options));
+	const executorMap = createExecutorMap(plugins, options);
+	const validators = [...new Set(plugins.flatMap((plugin) => plugin.validators ?? []))];
+	options.logger.trace('executors loaded:', [...executorMap.keys()]);
 
 	options.logger.info(
 		'plugins loaded after filters:',

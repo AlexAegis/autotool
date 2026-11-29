@@ -7,20 +7,30 @@ import type {
 	ElementTarget,
 	PackageManager,
 } from 'autotool-plugin';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autotoolElementJsonExecutor } from './package-json-element-executor.js';
 
+const createEnoent = (): NodeJS.ErrnoException => {
+	const error = new Error('ENOENT') as NodeJS.ErrnoException;
+	error.code = 'ENOENT';
+	return error;
+};
+
 const cpMock = vi.hoisted(() => vi.fn());
+const lstatMock = vi.hoisted(() => vi.fn());
 const mkdirMock = vi.hoisted(() => vi.fn());
+const unlinkMock = vi.hoisted(() => vi.fn());
 const writeFileMock = vi.hoisted(() => vi.fn());
 const readFileMock = vi.hoisted(() => vi.fn());
 
-vi.mock('fs/promises', () => {
+vi.mock('node:fs/promises', () => {
 	return {
 		cp: cpMock,
+		lstat: lstatMock,
 		writeFile: writeFileMock,
 		mkdir: mkdirMock,
 		readFile: readFileMock,
+		unlink: unlinkMock,
 	};
 });
 
@@ -103,6 +113,10 @@ describe('autotoolElementJsonExecutor', () => {
 	};
 
 	readJsonMock.mockResolvedValue(fakeTargetPackage.targetPackage.packageJson);
+
+	beforeEach(() => {
+		lstatMock.mockRejectedValue(createEnoent());
+	});
 
 	afterEach(() => {
 		vi.clearAllMocks();
@@ -256,7 +270,12 @@ describe('autotoolElementJsonExecutor', () => {
 							},
 						},
 					},
-					{ ...fakeTargetPackage, targetPackage: fakeTargetPackage.rootPackage },
+					{
+						...fakeTargetPackage,
+						targetPackage: fakeTargetPackage.rootPackage,
+						targetFilePath: 'package.json',
+						targetFilePathAbsolute: fakeTargetPackage.rootPackage.packageJsonPath,
+					},
 					defaultOptions,
 				);
 
@@ -309,14 +328,16 @@ describe('autotoolElementJsonExecutor', () => {
 	});
 
 	describe('invalid cases', () => {
-		it('should report an error when write fails', async () => {
-			const error = 'error';
+		it('should report an error and reject when write fails', async () => {
+			const error = new Error('write failed');
 			writeJsonMock.mockRejectedValueOnce(error);
-			await autotoolElementJsonExecutor.execute(
-				fakePackageJsonElement,
-				fakeTargetPackage,
-				defaultOptions,
-			);
+			await expect(
+				autotoolElementJsonExecutor.execute(
+					fakePackageJsonElement,
+					fakeTargetPackage,
+					defaultOptions,
+				),
+			).rejects.toBe(error);
 
 			expect(writeJsonMock).toHaveBeenCalledWith(
 				{
@@ -326,7 +347,7 @@ describe('autotoolElementJsonExecutor', () => {
 					},
 					name: 'targetPackageName',
 				},
-				fakeTargetPackage.targetPackage.packageJsonPath,
+				fakeTargetPackage.targetFilePathAbsolute,
 				{ dry: defaultOptions.dry },
 			);
 

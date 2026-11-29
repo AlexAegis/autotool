@@ -5,7 +5,8 @@ import type {
 	PackageResolvedElement,
 	WorkspacePackage,
 } from 'autotool-plugin';
-import { describe, expect, it, vi } from 'vitest';
+import { globby } from 'globby';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InternalElementsWithResolvedTargets } from '../internal/types.js';
 import { normalizeElementTargets } from './normalize-element-targets.function.js';
 
@@ -146,4 +147,113 @@ describe('normalizeElementTargets', () => {
 
 		expect(normalized.untargetedElements).toEqual([nonTargetingElement]);
 	});
+
+	afterEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it('should pass node_modules and .git ignores and onlyFiles: true to globby', async () => {
+		await normalizeElementTargets(
+			{
+				elements: [fooGlobTargetingElement],
+				workspacePackage: fakeWorkspacePackage,
+			},
+			executorMap,
+		);
+
+		expect(globby).toHaveBeenCalledWith(
+			'foo*',
+			expect.objectContaining({
+				onlyFiles: true,
+				ignore: ['**/node_modules/**', '**/.git/**'],
+			}),
+		);
+	});
+
+	it('should normalize equivalent relative targets and preserve ..foo filenames', async () => {
+		const element: PackageResolvedElement<AutotoolElement> = {
+			element: {
+				executor: 'test',
+				targetFile: ['./foo.txt', 'a/../foo.txt', 'foo.txt', '..foo'],
+			},
+			sourcePlugin: fakeSourcePlugin,
+			workspacePackage: fakeWorkspacePackage,
+		};
+
+		const normalized = await normalizeElementTargets(
+			{
+				elements: [element],
+				workspacePackage: fakeWorkspacePackage,
+			},
+			executorMap,
+		);
+
+		expect(normalized.targetedElements[0]?.resolvedTargetFiles).toEqual(['foo.txt', '..foo']);
+	});
+
+	it('should preserve dot targets so downstream validation rejects them explicitly', async () => {
+		const element: PackageResolvedElement<AutotoolElement> = {
+			element: {
+				executor: 'test',
+				targetFile: ['.', './', 'a/..'],
+			},
+			sourcePlugin: fakeSourcePlugin,
+			workspacePackage: fakeWorkspacePackage,
+		};
+
+		const normalized = await normalizeElementTargets(
+			{
+				elements: [element],
+				workspacePackage: fakeWorkspacePackage,
+			},
+			executorMap,
+		);
+
+		expect(normalized.targetedElements[0]?.resolvedTargetFiles).toEqual(['.']);
+	});
+
+	it('should reject absolute target paths', async () => {
+		const absoluteTargetElement: PackageResolvedElement<AutotoolElement> = {
+			element: {
+				executor: 'test',
+				targetFile: '/abs/path',
+			},
+			sourcePlugin: fakeSourcePlugin,
+			workspacePackage: fakeWorkspacePackage,
+		};
+
+		await expect(
+			normalizeElementTargets(
+				{
+					elements: [absoluteTargetElement],
+					workspacePackage: fakeWorkspacePackage,
+				},
+				executorMap,
+			),
+		).rejects.toThrow(/Target file path must be relative/);
+	});
+
+	it.each(['C:foo.txt', 'foo\0bar.txt'])(
+		'should reject drive-relative or null-byte target path %j',
+		async (badTarget) => {
+			const badElement: PackageResolvedElement<AutotoolElement> = {
+				element: {
+					executor: 'test',
+					targetFile: badTarget,
+				},
+				sourcePlugin: fakeSourcePlugin,
+				workspacePackage: fakeWorkspacePackage,
+			};
+
+			await expect(
+				normalizeElementTargets(
+					{
+						elements: [badElement],
+						workspacePackage: fakeWorkspacePackage,
+					},
+					executorMap,
+				),
+			).rejects.toThrow(/Target file path must be relative/);
+		},
+	);
 });

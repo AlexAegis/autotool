@@ -1,6 +1,6 @@
 import type { ObjectKeyOrder } from '@alexaegis/common';
 import type { PackageJson } from '@alexaegis/workspace-tools';
-import type { UntargetedAutotoolElement } from 'autotool-plugin';
+import type { UntargetedAutotoolElement } from '../types/autotool-element.interface.js';
 
 export interface AutotoolElementPackageJson extends UntargetedAutotoolElement<'packageJson'> {
 	data: PackageJson;

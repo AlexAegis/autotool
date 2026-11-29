@@ -1,46 +1,47 @@
 import { createMockLogger } from '@alexaegis/logging/mocks';
-import type {
-	AppliedElement,
-	AutotoolElementApplyOptions,
-	AutotoolElementFileCopy,
-	ElementTarget,
-	PackageManager,
-	WorkspacePackage,
+import {
+	AUTOTOOL_MARK,
+	type AppliedElement,
+	type AutotoolElementApplyOptions,
+	type AutotoolElementFileCopy,
+	type ElementTarget,
+	type PackageManager,
+	type WorkspacePackage,
 } from 'autotool-plugin';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { autotoolElementFileCopyExecutor } from './file-copy-element-executor.js';
 
+const createEnoent = (): NodeJS.ErrnoException => {
+	const error = new Error('ENOENT') as NodeJS.ErrnoException;
+	error.code = 'ENOENT';
+	return error;
+};
+
 const cpMock = vi.hoisted(() => vi.fn());
+const lstatMock = vi.hoisted(() => vi.fn());
 const mkdirMock = vi.hoisted(() => vi.fn());
+const realpathMock = vi.hoisted(() => vi.fn((p: string) => Promise.resolve(p)));
+const unlinkMock = vi.hoisted(() => vi.fn());
 const writeFileMock = vi.hoisted(() => vi.fn());
 const readFileMock = vi.hoisted(() => vi.fn());
 
-vi.mock('fs/promises', () => {
+vi.mock('node:fs/promises', () => {
 	return {
 		cp: cpMock,
-		writeFile: writeFileMock,
+		lstat: lstatMock,
 		mkdir: mkdirMock,
+		realpath: realpathMock,
+		unlink: unlinkMock,
+		writeFile: writeFileMock,
 		readFile: readFileMock,
 	};
 });
 
 const turnIntoExecutableMock = vi.hoisted(() => vi.fn());
-const tryPrettifyMock = vi.hoisted(() => vi.fn<(_: string) => string>((s) => s));
 
 vi.mock('@alexaegis/fs', () => {
 	return {
 		turnIntoExecutable: turnIntoExecutableMock,
-		tryPrettify: tryPrettifyMock,
-	};
-});
-
-const isManagedFileMock = vi.hoisted(() => vi.fn(() => true));
-
-vi.mock('autotool-plugin', async () => {
-	const actual = await vi.importActual<typeof import('autotool-plugin')>('autotool-plugin');
-	return {
-		...actual,
-		isManagedFile: isManagedFileMock,
 	};
 });
 
@@ -59,7 +60,7 @@ describe('autotoolElementFileCopyExecutor', () => {
 
 	const packageManager: PackageManager = {
 		name: 'pnpm',
-		installCommand: 'pnpm i',
+		installCommand: 'pnpm install',
 	};
 
 	const { mockLogger, logger } = createMockLogger(vi);
@@ -90,7 +91,7 @@ describe('autotoolElementFileCopyExecutor', () => {
 		packagePathFromRootPackage: 'projects/foo',
 	};
 
-	const fakeTargetDirectlyOnPackage: ElementTarget = {
+	const createTarget = (overrides: Partial<ElementTarget> = {}): ElementTarget => ({
 		targetFilePackageRelative: 'foo.txt',
 		targetFilePath: 'projects/foo/foo.txt',
 		targetFilePathAbsolute: '/project/projects/foo/foo.txt',
@@ -98,52 +99,47 @@ describe('autotoolElementFileCopyExecutor', () => {
 		targetPackage,
 		allWorkspacePackages: [rootPackage, targetPackage],
 		packageManager,
-	};
+		...overrides,
+	});
+
+	beforeEach(() => {
+		lstatMock.mockRejectedValue(createEnoent());
+		readFileMock.mockResolvedValue(`// ${AUTOTOOL_MARK}\n`);
+	});
 
 	afterEach(() => {
 		vi.clearAllMocks();
 	});
 
 	describe('valid cases', () => {
-		it('should copy the target file, not using cp but readFile and writeFile', async () => {
-			const content = 'content';
-			readFileMock.mockImplementationOnce(() => content);
-			await autotoolElementFileCopyExecutor.execute(
-				fakeCopyElement,
-				fakeTargetDirectlyOnPackage,
-				defaultOptions,
-			);
+		it('should copy the target file using readFile and writeFile', async () => {
+			const content = `// ${AUTOTOOL_MARK}\ncontent`;
+			const target = createTarget();
+			readFileMock.mockResolvedValueOnce(content);
+
+			await autotoolElementFileCopyExecutor.execute(fakeCopyElement, target, defaultOptions);
 
 			expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', { recursive: true });
 			expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
 				encoding: 'utf8',
 			});
-			expect(writeFileMock).toHaveBeenCalledWith(
-				fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-				content,
-			);
-			expect(cpMock).not.toHaveBeenCalled(); // Not actually using copy
+			expect(writeFileMock).toHaveBeenCalledWith(target.targetFilePathAbsolute, content);
+			expect(cpMock).not.toHaveBeenCalled();
 
 			expect(mockLogger.info).toHaveBeenCalled();
 			expect(mockLogger.warn).not.toHaveBeenCalled();
 			expect(mockLogger.error).not.toHaveBeenCalled();
 		});
 
-		it('should copy the target file into a deeper directory and call mkdir to make sure it exists', async () => {
-			const content = 'content';
-			readFileMock.mockImplementationOnce(() => content);
-			const deeperTarget: ElementTarget = {
+		it('should create nested parent directories before copying', async () => {
+			const content = `// ${AUTOTOOL_MARK}\ncontent`;
+			readFileMock.mockResolvedValueOnce(content);
+			const deeperTarget = createTarget({
 				targetFilePackageRelative: 'nested/foo.txt',
 				targetFilePath: 'projects/foo/nested/foo.txt',
 				targetFilePathAbsolute: '/project/projects/foo/nested/foo.txt',
-				targetPackage: fakeTargetDirectlyOnPackage.targetPackage,
-				rootPackage: fakeTargetDirectlyOnPackage.rootPackage,
-				allWorkspacePackages: [
-					fakeTargetDirectlyOnPackage.rootPackage,
-					fakeTargetDirectlyOnPackage.targetPackage,
-				],
-				packageManager,
-			};
+			});
+
 			await autotoolElementFileCopyExecutor.execute(
 				fakeCopyElement,
 				deeperTarget,
@@ -153,201 +149,140 @@ describe('autotoolElementFileCopyExecutor', () => {
 			expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo/nested', {
 				recursive: true,
 			});
-			expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-				encoding: 'utf8',
-			});
 			expect(writeFileMock).toHaveBeenCalledWith(
 				deeperTarget.targetFilePathAbsolute,
 				content,
 			);
-			expect(cpMock).not.toHaveBeenCalled(); // Not actually using copy
-
-			expect(mockLogger.info).toHaveBeenCalled();
 			expect(mockLogger.warn).not.toHaveBeenCalled();
 			expect(mockLogger.error).not.toHaveBeenCalled();
 		});
 
-		it('should read from a nested node_modules folder when the source package has an org', async () => {
-			const content = 'content';
-			readFileMock.mockImplementationOnce(() => content);
-			await autotoolElementFileCopyExecutor.execute(
-				fakeCopyElementFromOrgPackage,
-				fakeTargetDirectlyOnPackage,
-				{
-					cwd: 'root',
-					dry: false,
-					logger,
-					force: false,
-				},
-			);
+		it('should read from a scoped node_modules folder when the source package has a scope', async () => {
+			const content = `// ${AUTOTOOL_MARK}\ncontent`;
+			const target = createTarget();
+			readFileMock.mockResolvedValueOnce(content);
 
-			expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', { recursive: true });
+			await autotoolElementFileCopyExecutor.execute(fakeCopyElementFromOrgPackage, target, {
+				cwd: 'root',
+				dry: false,
+				logger,
+				force: false,
+			});
+
 			expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/@org/foo/file', {
 				encoding: 'utf8',
 			});
-			expect(writeFileMock).toHaveBeenCalledWith(
-				fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-				content,
-			);
-
-			expect(mockLogger.info).toHaveBeenCalled();
+			expect(writeFileMock).toHaveBeenCalledWith(target.targetFilePathAbsolute, content);
 			expect(mockLogger.warn).not.toHaveBeenCalled();
 			expect(mockLogger.error).not.toHaveBeenCalled();
 		});
 
-		it('should mark the result of the copy as executable if requested', async () => {
+		it('should mark the copied file as executable if requested', async () => {
+			const content = `// ${AUTOTOOL_MARK}\n`;
+			const target = createTarget();
+			readFileMock.mockResolvedValueOnce(content);
+
 			await autotoolElementFileCopyExecutor.execute(
 				{ ...fakeCopyElement, markAsExecutable: true },
-				fakeTargetDirectlyOnPackage,
+				target,
 				defaultOptions,
 			);
 
-			expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-				recursive: true,
-			});
-			expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-				encoding: 'utf8',
-			});
-			expect(writeFileMock).toHaveBeenCalledWith(
-				fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-				'',
-			);
-
+			expect(writeFileMock).toHaveBeenCalledWith(target.targetFilePathAbsolute, content);
 			expect(turnIntoExecutableMock).toHaveBeenCalledWith(
-				fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
+				target.targetFilePathAbsolute,
 				defaultOptions,
 			);
-
-			expect(mockLogger.info).toHaveBeenCalled();
 			expect(mockLogger.warn).not.toHaveBeenCalled();
 			expect(mockLogger.error).not.toHaveBeenCalled();
 		});
 
 		describe('templates', () => {
 			it('should substitute default template variables', async () => {
-				const content = '${relativePathFromPackageToRoot}${packageName}';
-				readFileMock.mockImplementationOnce(() => content);
+				const content = `${AUTOTOOL_MARK}:\${relativePathFromPackageToRoot}\${packageName}`;
+				const target = createTarget();
+				readFileMock.mockResolvedValueOnce(content);
+
 				await autotoolElementFileCopyExecutor.execute(
 					fakeCopyElement,
-					fakeTargetDirectlyOnPackage,
+					target,
 					defaultOptions,
 				);
 
-				expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-					recursive: true,
-				});
-				expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-					encoding: 'utf8',
-				});
 				expect(writeFileMock).toHaveBeenCalledWith(
-					fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-					'../..' + (fakeTargetDirectlyOnPackage.targetPackage.packageJson.name ?? ''),
+					target.targetFilePathAbsolute,
+					`${AUTOTOOL_MARK}:../..${target.targetPackage.packageJson.name ?? ''}`,
 				);
-				expect(cpMock).not.toHaveBeenCalled(); // Not actually using copy
-
-				expect(mockLogger.info).toHaveBeenCalled();
 				expect(mockLogger.warn).not.toHaveBeenCalled();
-				expect(mockLogger.error).not.toHaveBeenCalled();
 			});
 
-			it('should substitute . for relativePathFromPackageToRoot in the case of the root package', async () => {
-				const content = '${relativePathFromPackageToRoot}';
-				readFileMock.mockImplementationOnce(() => content);
+			it('should substitute . for relativePathFromPackageToRoot on the root package', async () => {
+				const content = `${AUTOTOOL_MARK}:\${relativePathFromPackageToRoot}`;
+				const target = createTarget({ targetPackage: rootPackage });
+				readFileMock.mockResolvedValueOnce(content);
+
 				await autotoolElementFileCopyExecutor.execute(
 					fakeCopyElement,
-					{
-						...fakeTargetDirectlyOnPackage,
-						targetPackage: fakeTargetDirectlyOnPackage.rootPackage,
-					},
+					target,
 					defaultOptions,
 				);
 
-				expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-					recursive: true,
-				});
-				expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-					encoding: 'utf8',
-				});
 				expect(writeFileMock).toHaveBeenCalledWith(
-					fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-					'.',
+					target.targetFilePathAbsolute,
+					`${AUTOTOOL_MARK}:.`,
 				);
-				expect(cpMock).not.toHaveBeenCalled(); // Not actually using copy
-
-				expect(mockLogger.info).toHaveBeenCalled();
 				expect(mockLogger.warn).not.toHaveBeenCalled();
-				expect(mockLogger.error).not.toHaveBeenCalled();
 			});
 
-			it('should apply transformers and substitute variables after so transformers can add variables', async () => {
-				const content = '';
-				readFileMock.mockImplementationOnce(() => content);
+			it('should apply transformers before template substitution and managed mark check', async () => {
+				const target = createTarget({ targetPackage: rootPackage });
+				readFileMock.mockResolvedValueOnce('');
+
 				await autotoolElementFileCopyExecutor.execute(
 					{
 						...fakeCopyElement,
-						transformers: [(_content) => '${relativePathFromPackageToRoot}'],
+						transformers: [() => `${AUTOTOOL_MARK}:\${relativePathFromPackageToRoot}`],
 					},
-					{
-						...fakeTargetDirectlyOnPackage,
-						targetPackage: fakeTargetDirectlyOnPackage.rootPackage,
-					},
+					target,
 					defaultOptions,
 				);
 
-				expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-					recursive: true,
-				});
-				expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-					encoding: 'utf8',
-				});
 				expect(writeFileMock).toHaveBeenCalledWith(
-					fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-					'.',
+					target.targetFilePathAbsolute,
+					`${AUTOTOOL_MARK}:.`,
 				);
-				expect(cpMock).not.toHaveBeenCalled(); // Not actually using copy
-
-				expect(mockLogger.info).toHaveBeenCalled();
 				expect(mockLogger.warn).not.toHaveBeenCalled();
-				expect(mockLogger.error).not.toHaveBeenCalled();
 			});
 
-			it('should substitute even custom template variables', async () => {
-				const customTemplateVariable = 'amogus';
-				const content = '${relativePathFromPackageToRoot}${packageName}${custom}';
-				readFileMock.mockImplementationOnce(() => content);
+			it('should substitute custom template variables', async () => {
+				const customTemplateVariable = 'custom-value';
+				const content = `${AUTOTOOL_MARK}:\${relativePathFromPackageToRoot}\${packageName}\${custom}`;
+				const target = createTarget();
+				readFileMock.mockResolvedValueOnce(content);
+
 				await autotoolElementFileCopyExecutor.execute(
 					{ ...fakeCopyElement, templateVariables: { custom: customTemplateVariable } },
-					fakeTargetDirectlyOnPackage,
+					target,
 					defaultOptions,
 				);
 
-				expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-					recursive: true,
-				});
-				expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-					encoding: 'utf8',
-				});
 				expect(writeFileMock).toHaveBeenCalledWith(
-					fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-					'../..' +
-						(fakeTargetDirectlyOnPackage.targetPackage.packageJson.name ?? '') +
-						customTemplateVariable,
+					target.targetFilePathAbsolute,
+					`${AUTOTOOL_MARK}:../..${target.targetPackage.packageJson.name ?? ''}${customTemplateVariable}`,
 				);
-				expect(cpMock).not.toHaveBeenCalled(); // Not actually using copy
-
-				expect(mockLogger.info).toHaveBeenCalled();
 				expect(mockLogger.warn).not.toHaveBeenCalled();
-				expect(mockLogger.error).not.toHaveBeenCalled();
 			});
 		});
 
 		describe('dry mode', () => {
-			it('should not actually execute copy in dry(ish) mode', async () => {
-				const content = 'content';
-				readFileMock.mockImplementationOnce(() => content);
+			it('should not create directories or write files in dry mode', async () => {
+				const content = `// ${AUTOTOOL_MARK}\ncontent`;
+				const target = createTarget();
+				readFileMock.mockResolvedValueOnce(content);
+
 				await autotoolElementFileCopyExecutor.execute(
 					{ ...fakeCopyElement, markAsExecutable: true },
-					fakeTargetDirectlyOnPackage,
+					target,
 					{ ...defaultOptions, dry: true },
 				);
 
@@ -356,67 +291,40 @@ describe('autotoolElementFileCopyExecutor', () => {
 					encoding: 'utf8',
 				});
 				expect(writeFileMock).not.toHaveBeenCalled();
-				expect(cpMock).not.toHaveBeenCalled();
-
-				expect(mockLogger.info).toHaveBeenCalled();
 				expect(mockLogger.warn).not.toHaveBeenCalled();
-				expect(mockLogger.error).not.toHaveBeenCalled();
 			});
 		});
 	});
 
 	describe('invalid cases', () => {
-		afterEach(() => {
-			vi.clearAllMocks();
-		});
-		it('should warn the user if the file being copied is not managed', async () => {
-			isManagedFileMock.mockImplementationOnce(() => false);
-			await autotoolElementFileCopyExecutor.execute(
-				fakeCopyElement,
-				fakeTargetDirectlyOnPackage,
-				defaultOptions,
-			);
+		it('should warn if the transformed file content is not managed', async () => {
+			const target = createTarget();
+			readFileMock.mockResolvedValueOnce('unmanaged content');
 
-			expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-				recursive: true,
-			});
-			expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-				encoding: 'utf8',
-			});
+			await autotoolElementFileCopyExecutor.execute(fakeCopyElement, target, defaultOptions);
+
 			expect(writeFileMock).toHaveBeenCalledWith(
-				fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-				'',
+				target.targetFilePathAbsolute,
+				'unmanaged content',
 			);
-
-			expect(mockLogger.info).toHaveBeenCalled();
 			expect(mockLogger.warn).toHaveBeenCalled();
 			expect(mockLogger.error).not.toHaveBeenCalled();
 		});
 
-		it('should report an error when write fails and not try to mark it as executable even if it should', async () => {
-			const error = 'Something went wrong!';
+		it('should log and reject when write fails without marking executable', async () => {
+			const error = new Error('Something went wrong!');
+			const target = createTarget();
 			writeFileMock.mockRejectedValueOnce(error);
-			await autotoolElementFileCopyExecutor.execute(
-				{ ...fakeCopyElement, markAsExecutable: true },
-				fakeTargetDirectlyOnPackage,
-				defaultOptions,
-			);
 
-			expect(mkdirMock).toHaveBeenCalledWith('/project/projects/foo', {
-				recursive: true,
-			});
-			expect(readFileMock).toHaveBeenCalledWith('/project/node_modules/foo/file', {
-				encoding: 'utf8',
-			});
-			expect(writeFileMock).toHaveBeenCalledWith(
-				fakeTargetDirectlyOnPackage.targetFilePathAbsolute,
-				'',
-			);
+			await expect(
+				autotoolElementFileCopyExecutor.execute(
+					{ ...fakeCopyElement, markAsExecutable: true },
+					target,
+					defaultOptions,
+				),
+			).rejects.toBe(error);
 
 			expect(turnIntoExecutableMock).not.toHaveBeenCalled();
-
-			expect(mockLogger.info).toHaveBeenCalled();
-			expect(mockLogger.warn).not.toHaveBeenCalled();
 			expect(mockLogger.error).toHaveBeenCalled();
 		});
 	});

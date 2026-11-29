@@ -1,29 +1,48 @@
-import { isNullish } from '@alexaegis/common';
+import { isNotNullish, isNullish } from '@alexaegis/common';
 import type { NormalizedLoggerOption } from '@alexaegis/logging';
 import type {
 	AppliedElement,
 	AutotoolElement,
+	AutotoolPluginObject,
 	ExecutorMap,
 	PackageResolvedElement,
 	WorkspacePackage,
 } from 'autotool-plugin';
 
 const combinedDescriptions = (elements: AppliedElement[]): string | undefined => {
-	const combinedDescription = [
-		...new Set(elements.map((element) => element.description ?? '')),
-	].join('; ');
+	const descriptions = [
+		...new Set(
+			elements
+				.map((element) => element.description?.trim())
+				.filter((description): description is string => Boolean(description)),
+		),
+	];
 
-	return combinedDescription === '' ? undefined : combinedDescription;
+	return descriptions.length > 0 ? descriptions.join('; ') : undefined;
+};
+
+const collectContributingPlugins = <Elements extends AutotoolElement>(
+	elements: PackageResolvedElement<Elements>[],
+): AutotoolPluginObject<Elements>[] => {
+	const seenPluginNames = new Set<string>();
+	const plugins: AutotoolPluginObject<Elements>[] = [];
+
+	for (const packageElement of elements) {
+		const candidates = packageElement.sourcePlugins ?? [packageElement.sourcePlugin];
+		for (const plugin of candidates) {
+			if (isNotNullish(plugin) && !seenPluginNames.has(plugin.name)) {
+				seenPluginNames.add(plugin.name);
+				plugins.push(plugin);
+			}
+		}
+	}
+
+	return plugins;
 };
 
 /**
- * Returns a smaller list of elements if their executor can consolidate them
- *
- * Original ordering of the elements is not respected! It's not important and
- * easier to implement like this.
- *
- * I also drops all elements that do not have an executor. This is checkd for
- * in an earlier step anyway, which would result in an error.
+ * Returns a smaller list of elements if their executor can consolidate them.
+ * Drops elements whose executor is not present in executorMap.
  */
 export const consolidateElementsAndFilterOutNonExecutables = <
 	Elements extends AutotoolElement = AutotoolElement,
@@ -33,36 +52,63 @@ export const consolidateElementsAndFilterOutNonExecutables = <
 	executorMap: ExecutorMap<Elements>,
 	options: NormalizedLoggerOption,
 ): PackageResolvedElement<Elements>[] => {
-	return [...executorMap.values()].flatMap((executor) => {
-		const elementsOfExecutor = elements.filter(
-			(packageElement) => packageElement.element.executor === executor.type,
-		);
+	const elementsByExecutor = new Map<string, PackageResolvedElement<Elements>[]>();
+
+	for (const packageElement of elements) {
+		const executorType = packageElement.element.executor;
+		if (!executorMap.has(executorType)) {
+			continue;
+		}
+		const group = elementsByExecutor.get(executorType);
+		if (group) {
+			group.push(packageElement);
+		} else {
+			elementsByExecutor.set(executorType, [packageElement]);
+		}
+	}
+
+	const result: PackageResolvedElement<Elements>[] = [];
+
+	for (const [executorType, elementsOfExecutor] of elementsByExecutor) {
+		const executor = executorMap.get(executorType);
+		if (!executor) {
+			continue;
+		}
+
 		if (executor.consolidate) {
 			const allElements = elementsOfExecutor.map((e) => e.element);
 			options.logger.trace('elements before consolidation', allElements);
 			const consolidated = executor.consolidate(allElements);
 			options.logger.trace('elements after consolidation', consolidated);
 
-			const combinedDescription = combinedDescriptions(allElements);
-
 			if (isNullish(consolidated)) {
-				return [];
-			} else if (Array.isArray(consolidated)) {
-				return consolidated.map<PackageResolvedElement<Elements>>((element) => ({
-					element: { ...element, description: combinedDescription } as Elements,
-					sourcePlugin: executor.sourcePlugin,
+				continue;
+			}
+
+			const combinedDescription = combinedDescriptions(allElements);
+			const contributingPlugins = collectContributingPlugins(elementsOfExecutor);
+			const primarySourcePlugin = contributingPlugins[0] ?? executor.sourcePlugin;
+			const consolidatedList = Array.isArray(consolidated) ? consolidated : [consolidated];
+
+			for (const consolidatedElement of consolidatedList) {
+				const clonedElement: AppliedElement<Elements> =
+					combinedDescription === undefined
+						? { ...consolidatedElement }
+						: { ...consolidatedElement, description: combinedDescription };
+
+				result.push({
+					element: clonedElement as Elements,
+					sourcePlugin: primarySourcePlugin,
+					...(contributingPlugins.length > 1
+						? { sourcePlugins: contributingPlugins }
+						: {}),
 					workspacePackage,
-				}));
-			} else {
-				consolidated.description = combinedDescription;
-				return {
-					element: consolidated,
-					sourcePlugin: executor.sourcePlugin,
-					workspacePackage,
-				} as PackageResolvedElement<Elements>;
+				});
 			}
 		} else {
-			return elementsOfExecutor;
+			result.push(...elementsOfExecutor);
 		}
-	});
+	}
+
+	return result;
 };

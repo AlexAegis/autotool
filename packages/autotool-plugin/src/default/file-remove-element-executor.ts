@@ -1,4 +1,4 @@
-import type { AutotoolElement } from 'autotool-plugin';
+import type { AutotoolElement } from '../types/autotool-element.interface.js';
 
 /**
  * Removes the target file(s). Will conflict with 'fileCopy' if you try to

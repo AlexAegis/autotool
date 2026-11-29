@@ -19,14 +19,14 @@ export interface AutotoolPluginFilter {
 	packageJsonFilter?: PackageJsonFilter | undefined;
 
 	/**
-	 * 'workspace' means this will only be applied to the root package, the
-	 * entire workspace. 'regular' means a normal package thats inside the
-	 * workspace. The default 'both' setting will apply the plugin to both
-	 * the entire workspace and all inner packages too.
+	 * 'root' means this will only be applied to the root package, the
+	 * entire workspace. 'regular' means a normal package inside the
+	 * workspace. The default 'all' setting applies the plugin to both
+	 * the workspace root and all inner packages.
 	 *
 	 * You can also set this at the element level.
 	 *
-	 * @default 'both'
+	 * @default 'all'
 	 */
 	packageKind?: AutotoolPluginElementPackageTargetKind | undefined;
 }

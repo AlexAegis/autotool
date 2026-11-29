@@ -1,9 +1,9 @@
 import type { Awaitable } from '@alexaegis/common';
 import { asyncMap } from '@alexaegis/common';
 import type { RootWorkspacePackage } from '@alexaegis/workspace-tools';
-import type { NormalizedAutotoolOptions } from 'autotool-plugin';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import type { NormalizedAutotoolOptions } from '../plugin/autotool.function.options.js';
 
 export type PackageManagerName = 'npm' | 'pnpm' | 'yarn';
 
@@ -75,11 +75,24 @@ export const discoverPackageManager = async (
 
 	options.logger.trace('evidence found', results);
 
-	const packageManagerWithMostEvidence = results[0]?.packageManagerName;
+	const topResult = results[0];
 
-	if (!packageManagerWithMostEvidence) {
+	if (!topResult || topResult.evidenceFound === 0) {
 		throw new Error('No package manager can be determined!');
 	}
+
+	const tiedResults = results.filter(
+		(result) => result.evidenceFound === topResult.evidenceFound,
+	);
+	if (tiedResults.length > 1) {
+		throw new Error(
+			`Ambiguous package manager evidence between: ${tiedResults
+				.map((result) => result.packageManagerName)
+				.join(', ')}`,
+		);
+	}
+
+	const packageManagerWithMostEvidence = topResult.packageManagerName;
 
 	options.logger.trace('packageManagerWithMostEvidence', packageManagerWithMostEvidence);
 

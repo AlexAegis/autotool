@@ -79,6 +79,14 @@
 		"@alexaegis/match": "^0.16.1",
 		"@alexaegis/workspace-tools": "^0.16.1"
 	},
+	"peerDependencies": {
+		"prettier": "^3.0.0"
+	},
+	"peerDependenciesMeta": {
+		"prettier": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
 		"@alexaegis/eslint-config-vitest": "^0.16.1",
 		"@alexaegis/ts": "^0.16.1",

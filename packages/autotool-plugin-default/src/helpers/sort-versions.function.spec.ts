@@ -45,4 +45,21 @@ describe('sortVersions', () => {
 		const result = sortVersions([]);
 		expect(result).toEqual([]);
 	});
+
+	it('should sort prereleases below stable releases regardless of input order', () => {
+		expect(sortVersions(['1.2.3', '1.2.3-alpha.1'])).toEqual(['1.2.3-alpha.1', '1.2.3']);
+		expect(sortVersions(['1.2.3-alpha.1', '1.2.3'])).toEqual(['1.2.3-alpha.1', '1.2.3']);
+		expect(sortVersions(['^1.2.3', '^1.2.3-beta.1'])).toEqual(['^1.2.3-beta.1', '^1.2.3']);
+	});
+
+	it('should keep non-semver pairs and multiple undefined entries antisymmetric', () => {
+		expect(sortVersions(['workspace:^', 'catalog:'])).toEqual(['workspace:^', 'catalog:']);
+		expect(sortVersions(['catalog:', 'workspace:^'])).toEqual(['catalog:', 'workspace:^']);
+		expect(sortVersions([undefined, undefined])).toEqual(['*', '*']);
+	});
+
+	it('should sort empty and whitespace-only strings below valid semver versions', () => {
+		expect(sortVersions(['^1.0.0', ''])).toEqual(['', '^1.0.0']);
+		expect(sortVersions(['^1.0.0', '   '])).toEqual(['   ', '^1.0.0']);
+	});
 });
