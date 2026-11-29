@@ -1,6 +1,6 @@
 # [autotool workspace](https://github.com/AlexAegis/autotool)
 
-[![npm](https://img.shields.io/npm/v/autotool/latest)](https://www.npmjs.com/package/@alexaegis/autotool)
+[![npm](https://img.shields.io/npm/v/autotool/latest)](https://www.npmjs.com/package/autotool)
 [![ci](https://github.com/AlexAegis/autotool/actions/workflows/cicd.yml/badge.svg)](https://github.com/AlexAegis/autotool/actions/workflows/cicd.yml)
 [![codacy](https://app.codacy.com/project/badge/Grade/a040168fa1e244debb0d1bbafcace38f)](https://app.codacy.com/gh/AlexAegis/autotool/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![codecov](https://codecov.io/gh/AlexAegis/autotool/branch/master/graph/badge.svg?token=kw8ZeoPbUh)](https://codecov.io/gh/AlexAegis/autotool)
@@ -20,7 +20,7 @@ Another usecase is to add and format your `package.json` file. For example, a
 plugin can set up your `prettier` configuration, but not just that, it will also
 add related scripts to your `package.json` file.
 
-Check out what the individial `ElementExecutor`s do as `autotool` on itself is
+Check out what the individual `ElementExecutor`s do as `autotool` on itself is
 just an orchestrator of plugins. It collects their elements, executors and
 validators, checks what packages and files they are targeting based on their
 filters, then applies them.
@@ -64,7 +64,7 @@ to your entire workspace or just specific packages, you can even write filters
 based on the packageJson of each package.
 
 For example you can have an element that creates a `.prettierignore` file in all
-your
+your workspace packages.
 
 You can use some basic element types that are defined in the
 [default plugin](https://github.com/AlexAegis/autotool/tree/master/packages/autotool-plugin-default)
