@@ -41,7 +41,7 @@ describe('groupAndConsolidateElementsByTargetFile', () => {
 	const testExecutorName = 'test';
 
 	const executorMap: ExecutorMap = new Map();
-	executorMap.set('testExecutorName', {
+	executorMap.set(testExecutorName, {
 		execute: vi.fn(),
 		type: testExecutorName,
 		sourcePlugin: fakeSourcePlugin,
@@ -117,5 +117,69 @@ describe('groupAndConsolidateElementsByTargetFile', () => {
 		expect(Object.keys(grouped.targetedElementsByFile)).toHaveLength(2);
 		expect(grouped.targetedElementsByFile['foo.js']).toHaveLength(2);
 		expect(grouped.targetedElementsByFile['foo.ts']).toHaveLength(2);
+	});
+
+	it('should collapse ./foo, a/../foo, and foo into one canonical target key', async () => {
+		const packageElements: WorkspacePackageWithElements = {
+			workspacePackage,
+			elements: [
+				{
+					element: { executor: testExecutorName, targetFile: './foo' },
+					sourcePlugin: fakeSourcePlugin,
+					workspacePackage,
+				},
+				{
+					element: { executor: testExecutorName, targetFile: 'a/../foo' },
+					sourcePlugin: fakeSourcePlugin,
+					workspacePackage,
+				},
+				{
+					element: { executor: testExecutorName, targetFile: 'foo' },
+					sourcePlugin: fakeSourcePlugin,
+					workspacePackage,
+				},
+			],
+		};
+
+		const grouped = await groupAndConsolidateElementsByTargetFile(
+			packageElements,
+			executorMap,
+			[workspacePackage],
+			packageManager,
+			mockOptions,
+		);
+
+		expect(Object.keys(grouped.targetedElementsByFile)).toEqual(['foo']);
+		expect(grouped.targetedElementsByFile['foo']).toHaveLength(3);
+	});
+
+	it('should safely handle target filenames matching Object.prototype keys like constructor', async () => {
+		const packageElements: WorkspacePackageWithElements = {
+			workspacePackage,
+			elements: [
+				{
+					element: { executor: testExecutorName, targetFile: 'constructor' },
+					sourcePlugin: fakeSourcePlugin,
+					workspacePackage,
+				},
+				{
+					element: { executor: testExecutorName, targetFile: '__proto__' },
+					sourcePlugin: fakeSourcePlugin,
+					workspacePackage,
+				},
+			],
+		};
+
+		const grouped = await groupAndConsolidateElementsByTargetFile(
+			packageElements,
+			executorMap,
+			[workspacePackage],
+			packageManager,
+			mockOptions,
+		);
+
+		expect(grouped.targetedElementsByFile['constructor']).toHaveLength(1);
+		expect(grouped.targetedElementsByFile['__proto__']).toHaveLength(1);
+		expect(grouped.targetedElementsByFile['toString']).toBeUndefined();
 	});
 });

@@ -1,6 +1,7 @@
-import { asyncFilterMap } from '@alexaegis/common';
+import { asyncMap } from '@alexaegis/common';
 import type { AutotoolElement, ExecutorMap } from 'autotool-plugin';
 import { globby } from 'globby';
+import { isAbsolute, posix, win32 } from 'node:path';
 import type {
 	InternalElementsWithResolvedTargets,
 	WorkspacePackageWithElements,
@@ -8,6 +9,20 @@ import type {
 } from '../internal/types.js';
 import { createIsPackageElementTargeted } from './is-element-untargeted.function.js';
 import { partition } from './partition.function.js';
+
+export const normalizeTargetPath = (rawTargetPath: string): string => {
+	if (
+		rawTargetPath.includes('\0') ||
+		/^[A-Za-z]:/.test(rawTargetPath) ||
+		isAbsolute(rawTargetPath) ||
+		posix.isAbsolute(rawTargetPath) ||
+		win32.isAbsolute(rawTargetPath)
+	) {
+		throw new Error(`Target file path must be relative, received: "${rawTargetPath}"`);
+	}
+
+	return posix.normalize(rawTargetPath.replaceAll('\\', '/')).replace(/\/+$/, '');
+};
 
 export const normalizeElementTargets = async <Elements extends AutotoolElement = AutotoolElement>(
 	workspacePackageWithElements: WorkspacePackageWithElements,
@@ -20,7 +35,7 @@ export const normalizeElementTargets = async <Elements extends AutotoolElement =
 		isTargeted,
 	);
 
-	const elements = await asyncFilterMap(elementsWithTargeting, async (packageElement) => {
+	const elements = await asyncMap(elementsWithTargeting, async (packageElement) => {
 		const targetFiles: string[] = [];
 		const defaultTarget = executorMap.get(packageElement.element.executor)?.defaultTarget;
 
@@ -42,14 +57,24 @@ export const normalizeElementTargets = async <Elements extends AutotoolElement =
 				dot: true,
 				globstar: true,
 				braceExpansion: true,
+				onlyFiles: true,
+				ignore: ['**/node_modules/**', '**/.git/**'],
 			});
 
 			targetFiles.push(...matchedFiles);
 		}
 
+		const normalizedTargets = [
+			...new Set(
+				targetFiles
+					.map((targetFile) => normalizeTargetPath(targetFile))
+					.filter((targetFile) => targetFile.length > 0),
+			),
+		];
+
 		return {
 			element: packageElement,
-			resolvedTargetFiles: [...new Set(targetFiles)],
+			resolvedTargetFiles: normalizedTargets,
 		} as InternalElementsWithResolvedTargets<Elements>;
 	});
 

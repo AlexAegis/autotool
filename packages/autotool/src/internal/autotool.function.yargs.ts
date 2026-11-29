@@ -28,7 +28,7 @@ export const yargsForAutotool = <T>(
 			boolean: true,
 			default: false,
 			description:
-				"Execute excutors, and trust them that they don't actually write anything to the disk",
+				"Execute executors, and trust them that they don't actually write anything to the disk",
 		})
 		.option('listPlugins', {
 			boolean: true,
@@ -46,7 +46,7 @@ export const yargsForAutotool = <T>(
 			array: true,
 			string: true,
 			description:
-				'Do not use these plugins. Regardless if they are explicity ' +
+				'Do not use these plugins. Regardless if they are explicitly ' +
 				'enabled or not. Does not have an effect when left empty',
 		});
 };

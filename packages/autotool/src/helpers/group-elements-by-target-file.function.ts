@@ -9,7 +9,6 @@ import type {
 } from 'autotool-plugin';
 import type { WorkspacePackageWithElements } from '../internal/types.js';
 import { consolidateElementsAndFilterOutNonExecutables } from './consolidate-elements.function.js';
-import { mapRecord } from './map-record.function.js';
 import { normalizeElementTargets } from './normalize-element-targets.function.js';
 
 export const groupAndConsolidateElementsByTargetFile = async <
@@ -22,32 +21,42 @@ export const groupAndConsolidateElementsByTargetFile = async <
 	options: NormalizedLoggerOption,
 ): Promise<WorkspacePackageElementsByTarget<Elements>> => {
 	const resolved = await normalizeElementTargets<Elements>(workspacePackage, executorMap);
-	const targetedElementsByFile = resolved.targetedElements.reduce<
-		Record<string, PackageResolvedElement<Elements>[]>
-	>((groups, next) => {
-		for (const targetFile of next.resolvedTargetFiles) {
-			groups[targetFile]?.push(next.element);
+	const groupedByTarget = Object.create(null) as Record<
+		string,
+		PackageResolvedElement<Elements>[]
+	>;
 
-			if (!groups[targetFile]) {
-				groups[targetFile] = [next.element];
+	for (const next of resolved.targetedElements) {
+		for (const targetFile of next.resolvedTargetFiles) {
+			const existing = groupedByTarget[targetFile];
+			if (existing) {
+				existing.push(next.element);
+			} else {
+				groupedByTarget[targetFile] = [next.element];
 			}
 		}
+	}
 
-		return groups;
-	}, {});
+	const targetedElementsByFile = Object.create(null) as Record<
+		string,
+		PackageResolvedElement<Elements>[]
+	>;
+
+	for (const [targetFile, elements] of Object.entries(groupedByTarget)) {
+		targetedElementsByFile[targetFile] =
+			consolidateElementsAndFilterOutNonExecutables<Elements>(
+				elements,
+				resolved.workspacePackage,
+				executorMap,
+				options,
+			);
+	}
 
 	return {
 		workspacePackage: resolved.workspacePackage,
 		untargetedElements: resolved.untargetedElements,
 		allWorkspacePackages,
 		packageManager,
-		targetedElementsByFile: mapRecord(targetedElementsByFile, (elements) =>
-			consolidateElementsAndFilterOutNonExecutables<Elements>(
-				elements,
-				resolved.workspacePackage,
-				executorMap,
-				options,
-			),
-		),
+		targetedElementsByFile,
 	};
 };

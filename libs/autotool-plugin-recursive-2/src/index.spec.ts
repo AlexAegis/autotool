@@ -8,7 +8,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import * as library from './index.js';
 
-describe('autotool-plugin-vitest', () => {
+describe('autotool-plugin-recursive-2', () => {
 	const rootWorkspacePackage: WorkspacePackage = {
 		workspacePackagePatterns: [],
 		packageJson: {},

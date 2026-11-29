@@ -1,6 +1,6 @@
-import { isNotNullish } from '@alexaegis/common';
 import { readJson } from '@alexaegis/fs';
 import {
+	PACKAGE_JSON_DEPENDENCY_FIELDS,
 	isPackageJsonDependencyField,
 	type PackageJson,
 	type RootWorkspacePackage,
@@ -15,8 +15,30 @@ import {
 	type NormalizedAutotoolPluginOptions,
 	type WorkspacePackageElementsByTarget,
 } from 'autotool-plugin';
+import defaultPlugin from 'autotool-plugin-default';
 import diff, { type Difference } from 'microdiff';
 import { join, relative } from 'node:path';
+
+const AUTOTOOL_PLUGIN_PACKAGE_PATTERN = new RegExp(
+	`^(?:${AUTOTOOL_PLUGIN_NAME_PREFIX}-.+|@[^/]+/${AUTOTOOL_PLUGIN_NAME_PREFIX}(?:-.*)?)$`,
+);
+
+const toError = (reason: unknown): Error => {
+	return reason instanceof Error ? reason : new Error(String(reason));
+};
+
+const collectDependencyNames = (packageJson: PackageJson): Set<string> => {
+	const dependencyNames = new Set<string>();
+	for (const dependencyField of PACKAGE_JSON_DEPENDENCY_FIELDS) {
+		const deps = packageJson[dependencyField];
+		if (deps && typeof deps === 'object') {
+			for (const depName of Object.keys(deps)) {
+				dependencyNames.add(depName);
+			}
+		}
+	}
+	return dependencyNames;
+};
 
 export interface WorkspacePackageElementExecutionResult {
 	packageElements: WorkspacePackageElementsByTarget;
@@ -27,11 +49,10 @@ export interface WorkspacePackageElementExecutionResult {
 }
 
 /**
- * Targeted files are executed concurrently but elements targeting the same
- * file are executed sequentially to avoid data-loss if two elements want to
- * modify it.
+ * Targeted files are executed concurrently, while elements targeting the same
+ * file are executed sequentially to avoid data loss.
  *
- * @throws Error
+ * @throws Error | AggregateError
  */
 export const executeElementsOnPackage = async (
 	packageElements: WorkspacePackageElementsByTarget,
@@ -69,8 +90,7 @@ export const executeElementsOnPackage = async (
 		packageManager: packageElements.packageManager,
 	};
 
-	// Execute all targeted elements
-	await Promise.allSettled(
+	const settledResults = await Promise.allSettled(
 		targetedEntries.map(async ([targetFile, elements]) => {
 			const targetFilePathAbsolute = join(
 				packageElements.workspacePackage.packagePath,
@@ -99,7 +119,6 @@ export const executeElementsOnPackage = async (
 				targetFilePathAbsolute,
 			};
 
-			// Elements are applied one at a time
 			for (const resolvedElement of elements) {
 				const executor = executorMap.get(resolvedElement.element.executor);
 				if (executor) {
@@ -135,7 +154,28 @@ export const executeElementsOnPackage = async (
 		}),
 	);
 
-	// Execute all non-targeted elements
+	const targetErrors: Error[] = [];
+	for (const [index, settledResult] of settledResults.entries()) {
+		if (settledResult.status === 'rejected') {
+			const targetFile = targetedEntries[index]?.[0] ?? '<unknown>';
+			const err = toError(settledResult.reason);
+			options.logger.error(
+				`Failed to execute elements targeting "${targetFile}" at "${packageElements.workspacePackage.packagePathFromRootPackage}":`,
+				err,
+			);
+			targetErrors.push(err);
+		}
+	}
+
+	if (targetErrors.length === 1 && targetErrors[0]) {
+		throw targetErrors[0];
+	} else if (targetErrors.length > 1) {
+		throw new AggregateError(
+			targetErrors,
+			`Failed to execute elements on ${targetErrors.length} targets in "${packageElements.workspacePackage.packagePathFromRootPackage}"`,
+		);
+	}
+
 	for (const resolvedElement of packageElements.untargetedElements) {
 		const executor = executorMap.get(resolvedElement.element.executor);
 		if (executor) {
@@ -173,7 +213,6 @@ export const executeElementsOnPackage = async (
 		options.logger.info('finished processing elements here!');
 	}
 
-	// Read results to calculate deltas
 	const finalPackageJson = await readJson<PackageJson>(
 		packageElements.workspacePackage.packageJsonPath,
 	);
@@ -188,23 +227,17 @@ export const executeElementsOnPackage = async (
 		isPackageJsonDependencyField(difference.path[0]),
 	);
 
-	const addedAutotoolPlugins = packageJsonDiff
-		.map((difference) => {
-			// Searching for dependencies added
-			const lastPathFragment = difference.path.at(-1);
-
-			if (
-				difference.type === 'CREATE' &&
-				isPackageJsonDependencyField(difference.path[0]) &&
-				typeof lastPathFragment === 'string' &&
-				lastPathFragment.includes(AUTOTOOL_PLUGIN_NAME_PREFIX)
-			) {
-				return lastPathFragment;
-			}
-
-			return undefined;
-		})
-		.filter(isNotNullish);
+	let addedAutotoolPlugins: string[] = [];
+	if (packageElements.workspacePackage.packageKind === 'root') {
+		const previousDeps = collectDependencyNames(packageElements.workspacePackage.packageJson);
+		const currentDeps = collectDependencyNames(finalPackageJson);
+		addedAutotoolPlugins = [...currentDeps].filter(
+			(depName) =>
+				!previousDeps.has(depName) &&
+				depName !== defaultPlugin.name &&
+				AUTOTOOL_PLUGIN_PACKAGE_PATTERN.test(depName),
+		);
+	}
 
 	return {
 		packageElements,

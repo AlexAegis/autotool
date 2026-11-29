@@ -1,3 +1,4 @@
+import { deepFreeze } from '@alexaegis/common';
 import { noopLogger, type NormalizedLoggerOption } from '@alexaegis/logging';
 import type {
 	AutotoolElement,
@@ -131,5 +132,54 @@ describe('consolidateElementsAndFilterOutNonExecutable', () => {
 		);
 
 		expect(consolidated).toHaveLength(0);
+	});
+
+	it('should consolidate frozen elements without mutating them and omit empty descriptions', () => {
+		const frozenExecutorName = 'frozenSingle';
+		const executorPlugin: AutotoolPluginObject<AutotoolElement> = { name: 'default' };
+		const pluginA: AutotoolPluginObject<AutotoolElement> = { name: 'plugin-a' };
+		const pluginB: AutotoolPluginObject<AutotoolElement> = { name: 'plugin-b' };
+
+		const singleConsolidateMock = vi.fn((items: AutotoolElement[]) => items[0]);
+		const unusedConsolidateMock = vi.fn();
+
+		const localExecutorMap: ExecutorMap = new Map();
+		localExecutorMap.set(frozenExecutorName, {
+			type: frozenExecutorName,
+			execute: vi.fn(),
+			consolidate: singleConsolidateMock,
+			sourcePlugin: executorPlugin,
+		});
+		localExecutorMap.set('unusedConsolidable', {
+			type: 'unusedConsolidable',
+			execute: vi.fn(),
+			consolidate: unusedConsolidateMock,
+			sourcePlugin: executorPlugin,
+		});
+
+		const elem1: PackageResolvedElement = deepFreeze({
+			element: { executor: frozenExecutorName },
+			workspacePackage: fakeWorkspacePackage,
+			sourcePlugin: pluginA,
+		});
+		const elem2: PackageResolvedElement = deepFreeze({
+			element: { executor: frozenExecutorName, description: 'desc' },
+			workspacePackage: fakeWorkspacePackage,
+			sourcePlugin: pluginB,
+		});
+
+		const consolidated = consolidateElementsAndFilterOutNonExecutables(
+			[elem1, elem2],
+			fakeWorkspacePackage,
+			localExecutorMap,
+			mockOptions,
+		);
+
+		expect(unusedConsolidateMock).not.toHaveBeenCalled();
+		expect(singleConsolidateMock).toHaveBeenCalledTimes(1);
+		expect(consolidated).toHaveLength(1);
+		expect(consolidated[0]?.element.description).toBe('desc');
+		expect(consolidated[0]?.sourcePlugin).toBe(pluginA);
+		expect(consolidated[0]?.sourcePlugins).toEqual([pluginA, pluginB]);
 	});
 });
