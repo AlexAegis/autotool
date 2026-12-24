@@ -151,6 +151,29 @@ describe('autotoolElementJsonExecutor (real filesystem tombstones and symlink sa
 		expect(Object.hasOwn(written.dependencies, 'foo')).toBe(false);
 	});
 
+	it('keeps the order of files with a negated entry while it sorts the other arrays', async () => {
+		const { pkgDir, target, options } = makeContext(tempDir);
+		const files = ['src', 'dist', '!src/**/*.spec.ts'];
+		await mkdir(pkgDir, { recursive: true });
+		await writeFile(
+			target.targetFilePathAbsolute,
+			JSON.stringify({ name: 'app', files, keywords: ['b', 'a'] }),
+		);
+
+		await autotoolElementJsonExecutor.execute(
+			{ executor: 'packageJson', data: { type: 'module' } },
+			target,
+			options,
+		);
+
+		const written = JSON.parse(await readFile(target.targetFilePathAbsolute, 'utf8')) as {
+			files: string[];
+			keywords: string[];
+		};
+		expect(written.files).toEqual(files);
+		expect(written.keywords).toEqual(['a', 'b']);
+	});
+
 	it('replaces a symlinked JSON target with a regular file without mutating the external target', async () => {
 		const { pkgDir, target, options } = makeContext(tempDir, 'custom.json');
 		await mkdir(pkgDir, { recursive: true });

@@ -84,12 +84,12 @@
 		"autotool": "./shims/autotool.js"
 	},
 	"dependencies": {
-		"@alexaegis/cli-tools": "^0.16.1",
-		"@alexaegis/common": "^0.16.1",
-		"@alexaegis/fs": "^0.16.1",
-		"@alexaegis/logging": "^0.16.1",
-		"@alexaegis/match": "^0.16.1",
-		"@alexaegis/workspace-tools": "^0.16.1",
+		"@alexaegis/cli-tools": "^0.18.3",
+		"@alexaegis/common": "^0.18.3",
+		"@alexaegis/fs": "^0.18.3",
+		"@alexaegis/logging": "^0.18.3",
+		"@alexaegis/match": "^0.18.3",
+		"@alexaegis/workspace-tools": "^0.18.3",
 		"autotool-plugin": "workspace:^",
 		"autotool-plugin-default": "workspace:^",
 		"globby": "^16.2.4",

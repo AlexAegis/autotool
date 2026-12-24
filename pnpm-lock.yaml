@@ -505,23 +505,23 @@ importers:
   packages/autotool:
     dependencies:
       '@alexaegis/cli-tools':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/common':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/fs':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/logging':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/match':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/workspace-tools':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       autotool-plugin:
         specifier: workspace:^
         version: link:../autotool-plugin
@@ -572,20 +572,20 @@ importers:
   packages/autotool-plugin:
     dependencies:
       '@alexaegis/common':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/fs':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/logging':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/match':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/workspace-tools':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       prettier:
         specifier: ^3.0.0
         version: 3.9.10
@@ -624,17 +624,17 @@ importers:
   packages/autotool-plugin-default:
     dependencies:
       '@alexaegis/common':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/fs':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/logging':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       '@alexaegis/workspace-tools':
-        specifier: ^0.16.1
-        version: 0.16.1
+        specifier: ^0.18.3
+        version: 0.18.3
       autotool-plugin:
         specifier: workspace:^
         version: link:../autotool-plugin
@@ -775,10 +775,6 @@ packages:
     resolution: {integrity: sha512-7qGu6/GDWWqLoeAae9t3wmqzZ3H+uIT47H2dZjt3Al49m0fiSaYwk436S8+n/BwU6tJaHzjUUq8agbaxJC3VKQ==}
     engines: {node: '>=24.0.0'}
 
-  '@alexaegis/cli-tools@0.16.1':
-    resolution: {integrity: sha512-Pf75l6Q6nPzidrQ7cHLhEWx4cwyraYZCvrUj2/wX+JtFNNcntIa2iPLHrSde657JgFMo4hMphSqRrnrWD7+fFw==}
-    engines: {node: '>=22.6.0'}
-
   '@alexaegis/cli-tools@0.18.3':
     resolution: {integrity: sha512-uNJZLlfCNcz0zb2rzVwzm1oaQuGcbtuHE2rluz7Hys0hRgFSeju9rFrsCYpkGsVSKlpNRWCV4d/iR/XrymE+Vw==}
     engines: {node: '>=24.0.0'}
@@ -789,10 +785,6 @@ packages:
 
   '@alexaegis/common@0.15.6':
     resolution: {integrity: sha512-YDDn39yu3oQo19BYaMJqNPFdwnUr0FkHptbERtztlkGNpPxGc2Kx6QRvmItResDEN0DFhYQf9iWRgOiXueCN6w==}
-    engines: {node: '>=22.6.0'}
-
-  '@alexaegis/common@0.16.1':
-    resolution: {integrity: sha512-Crq8RqEnSba0vVmQMMT1BDzOX6ASOLzG7eHC+Ns1hc8DUeOgWOtEmAGX8R/2miqCb3X0nerJ/yAq40G9F7zCKw==}
     engines: {node: '>=22.6.0'}
 
   '@alexaegis/common@0.18.3':
@@ -816,10 +808,6 @@ packages:
     resolution: {integrity: sha512-Y7PR3WVdbe0mefOsBh5mGZ0WSkYWhs8L4Mpte9fo8k3EV+fQXOEGTVRjgVTD9vmgW6aVtkCyf/KHP0n/rKB+sg==}
     engines: {node: '>=22.6.0'}
 
-  '@alexaegis/fs@0.16.1':
-    resolution: {integrity: sha512-+J6EANkahN/TLnXWu6a1BIFlDQ6Nm+y7AyQVPQPdCAFdkh+pXowITYM+hs5esBJAcfI9BjuhryPzyxKroai++A==}
-    engines: {node: '>=22.6.0'}
-
   '@alexaegis/fs@0.18.3':
     resolution: {integrity: sha512-MEUA8WJy3RLwLfcct2BuysYVUjFF3WtirEDdOF/jgVEP93hoRZg6qBx2URqWI8x4YtpIFYMFJ4u280bl/dvlZA==}
     engines: {node: '>=24.0.0'}
@@ -832,20 +820,12 @@ packages:
     resolution: {integrity: sha512-/IRmW3VP7CDhCayd7cPoUTF1G6XmpRaqJ0tOazo2+cIK20S8PhDUxTQAeTEjadJgDdoZQyxrbwNmvs7eyw3+eQ==}
     engines: {node: '>=22.6.0'}
 
-  '@alexaegis/logging@0.16.1':
-    resolution: {integrity: sha512-TdtOWwf5dvQzVm4i90bBA5adXJNfo0uGWN/r7HIeH2h7fAzQmqGvD+ofeh+8FW+FmFo08b1/ht6n+Bmo0KjAVA==}
-    engines: {node: '>=22.6.0'}
-
   '@alexaegis/logging@0.18.3':
     resolution: {integrity: sha512-EQcbYyKsaxnjQ3jlFVC6ZZAfvCQKOF30Z+KgCjvfMnoUqASQAE8uYTAJl8+/hY7dK7cHw9hcd8yHEGt0m++Ngg==}
     engines: {node: '>=24.0.0'}
 
   '@alexaegis/match@0.15.6':
     resolution: {integrity: sha512-Al3N147J9oHMKNYBvVWQKAMmFTjYNSWP+MvEDdcnfjcozc5RWTx7IQbmEW2VQzIwVmGbtIpiz5wm837f7aFXdg==}
-    engines: {node: '>=22.6.0'}
-
-  '@alexaegis/match@0.16.1':
-    resolution: {integrity: sha512-AIWX/MX+3BLz7UN25Y5UjJDFp1XWkYk1l4la4JoBl/5d1j/qR2yYVDC1NnFfzbXOmn3t76Mpvlwkaeg7yXokUQ==}
     engines: {node: '>=22.6.0'}
 
   '@alexaegis/match@0.18.3':
@@ -903,10 +883,6 @@ packages:
 
   '@alexaegis/workspace-tools@0.15.6':
     resolution: {integrity: sha512-3GOKZdZXvRhgrk+fLKRQJ5n35sgYyAnzhg52RvzOdGbMcGhlOLtT+wSlqNVJAV1GT7AFGPoIVNGydOA+NXB39g==}
-    engines: {node: '>=22.6.0'}
-
-  '@alexaegis/workspace-tools@0.16.1':
-    resolution: {integrity: sha512-X96SfAJQJNsgH7Ooq01HnjepOC6fCph4SDyOTGvKtiWZSHY5eFN355gl/ejaR6x/Ww4KcCWqELd2moWR2g0QeQ==}
     engines: {node: '>=22.6.0'}
 
   '@alexaegis/workspace-tools@0.18.3':
@@ -5353,15 +5329,6 @@ snapshots:
       semver: 7.8.6
       yaml: 2.9.1
 
-  '@alexaegis/cli-tools@0.16.1':
-    dependencies:
-      '@alexaegis/common': 0.16.1
-      '@alexaegis/fs': 0.16.1
-      '@alexaegis/logging': 0.16.1
-      '@alexaegis/workspace-tools': 0.16.1
-      '@types/yargs': 17.0.35
-      yargs: 18.2.0
-
   '@alexaegis/cli-tools@0.18.3':
     dependencies:
       '@alexaegis/common': 0.18.3
@@ -5376,8 +5343,6 @@ snapshots:
       '@alexaegis/standard-version': 0.18.3
 
   '@alexaegis/common@0.15.6': {}
-
-  '@alexaegis/common@0.16.1': {}
 
   '@alexaegis/common@0.18.3': {}
 
@@ -5431,14 +5396,6 @@ snapshots:
     optionalDependencies:
       prettier: 3.9.10
 
-  '@alexaegis/fs@0.16.1':
-    dependencies:
-      '@alexaegis/common': 0.16.1
-      '@alexaegis/logging': 0.16.1
-      js-yaml: 5.5.0
-    optionalDependencies:
-      prettier: 3.9.10
-
   '@alexaegis/fs@0.18.3':
     dependencies:
       '@alexaegis/common': 0.18.3
@@ -5458,19 +5415,12 @@ snapshots:
       '@alexaegis/common': 0.15.6
       tslog: 4.11.0
 
-  '@alexaegis/logging@0.16.1':
-    dependencies:
-      '@alexaegis/common': 0.16.1
-      tslog: 5.4.0
-
   '@alexaegis/logging@0.18.3':
     dependencies:
       '@alexaegis/common': 0.18.3
       tslog: 5.4.0
 
   '@alexaegis/match@0.15.6': {}
-
-  '@alexaegis/match@0.16.1': {}
 
   '@alexaegis/match@0.18.3': {}
 
@@ -5601,15 +5551,6 @@ snapshots:
       '@alexaegis/fs': 0.15.6
       '@alexaegis/logging': 0.15.6
       '@alexaegis/match': 0.15.6
-      '@schemastore/package': 1.0.5
-      globby: 16.2.4
-
-  '@alexaegis/workspace-tools@0.16.1':
-    dependencies:
-      '@alexaegis/common': 0.16.1
-      '@alexaegis/fs': 0.16.1
-      '@alexaegis/logging': 0.16.1
-      '@alexaegis/match': 0.16.1
       '@schemastore/package': 1.0.5
       globby: 16.2.4
 

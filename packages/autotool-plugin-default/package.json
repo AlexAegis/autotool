@@ -81,10 +81,10 @@
 		"./readme": "./readme.md"
 	},
 	"dependencies": {
-		"@alexaegis/common": "^0.16.1",
-		"@alexaegis/fs": "^0.16.1",
-		"@alexaegis/logging": "^0.16.1",
-		"@alexaegis/workspace-tools": "^0.16.1",
+		"@alexaegis/common": "^0.18.3",
+		"@alexaegis/fs": "^0.18.3",
+		"@alexaegis/logging": "^0.18.3",
+		"@alexaegis/workspace-tools": "^0.18.3",
 		"autotool-plugin": "workspace:^",
 		"minimatch": "^10.2.6",
 		"semver": "^7.8.5"
