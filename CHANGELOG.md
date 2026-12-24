@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.9.0](https://github.com/AlexAegis/autotool/compare/v0.8.1...v0.9.0) (2026-12-24)
+
+### ⚠ BREAKING CHANGES
+
+* require node 24 and target es2025
+
+### Features
+
+* require node 24 and target es2025 ([f0ca87e](https://github.com/AlexAegis/autotool/commit/f0ca87ec91e978019613c2e04c348b43fa5a3461))
+
+### Bug Fixes
+
+* **autotool-plugin-default:** harden executors, path confinement and merges ([27c7482](https://github.com/AlexAegis/autotool/commit/27c7482fe3a90c135b1dc90705a4adccbc7b263c))
+* **autotool-plugin-default:** keep the order of files with a negated entry ([bbfbfd4](https://github.com/AlexAegis/autotool/commit/bbfbfd494f18378361b21691879c2d0f28cfa156))
+* **autotool-plugin:** harden managed-file checks, pm discovery and types ([8f976ef](https://github.com/AlexAegis/autotool/commit/8f976efc8453545982534dfbfec033e2ff2603c9))
+* **autotool:** harden plugin loading, recursion, target normalization and cli ([ce92576](https://github.com/AlexAegis/autotool/commit/ce92576bdc000390250898593739bb4a85d23960))
+
 ## [0.8.1](https://github.com/AlexAegis/autotool/compare/v0.8.0...v0.8.1) (2026-10-24)
 
 ### Bug Fixes
