@@ -60,7 +60,6 @@
 		"lint:svelte": "turbo run lint:svelte_ --concurrency 16 --cache-dir .cache/turbo",
 		"lint:tsc": "turbo run lint:tsc_ --concurrency 16",
 		"publint": "BUILD_REASON='publish' turbo run publint_ --concurrency 16",
-		"posttest": "merge-workspace-lcov-reports && lcov-viewer lcov -o ./coverage ./coverage/lcov.info",
 		"test": "turbo run test_ --concurrency 16 && merge-workspace-lcov-reports && lcov-viewer lcov -o ./coverage ./coverage/lcov.info",
 		"all": "BUILD_REASON='publish' turbo run all_ --concurrency 16",
 		"build": "turbo run build-lib_ build-app_ --concurrency 16",
