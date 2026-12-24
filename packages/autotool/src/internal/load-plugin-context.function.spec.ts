@@ -11,21 +11,21 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadContext } from './load-plugin-context.function.js';
 
+const makeRootPackage = (cwd: string): RootWorkspacePackage => ({
+	packageKind: 'root',
+	workspacePackagePatterns: [],
+	packagePath: cwd,
+	packageJsonPath: join(cwd, 'package.json'),
+	packagePathFromRootPackage: '.',
+	packageJson: {
+		name: 'temp-ws',
+		packageManager: 'pnpm@12.15.0' as NonNullable<PackageJson['packageManager']>,
+	},
+});
+
 describe('loadContext', () => {
 	let tempDir: string;
 	const { mockLogger, logger } = createMockLogger(vi);
-
-	const makeRootPackage = (cwd: string): RootWorkspacePackage => ({
-		packageKind: 'root',
-		workspacePackagePatterns: [],
-		packagePath: cwd,
-		packageJsonPath: join(cwd, 'package.json'),
-		packagePathFromRootPackage: '.',
-		packageJson: {
-			name: 'temp-ws',
-			packageManager: 'pnpm@12.15.0' as NonNullable<PackageJson['packageManager']>,
-		},
-	});
 
 	beforeEach(async () => {
 		mockLogger.getSubLogger.mockImplementation(() => logger);

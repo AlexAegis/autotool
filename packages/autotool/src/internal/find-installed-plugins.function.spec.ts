@@ -65,7 +65,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(esmDir, 'entry.mjs'),
-			`export default () => ({ name: 'autotool-plugin-esm-only', elements: [] });\n`,
+			"export default () => ({ name: 'autotool-plugin-esm-only', elements: [] });\n",
 		);
 
 		await writeFile(
@@ -77,14 +77,12 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(scopedDir, 'index.cjs'),
-			`module.exports = { name: '@scope/autotool-plugin-cjs', elements: [] };\n`,
+			"module.exports = { name: '@scope/autotool-plugin-cjs', elements: [] };\n",
 		);
 
-		const discovered = await findInstalledPlugins({ cwd: tempDir });
-		expect(discovered.sort()).toEqual([
-			'@scope/autotool-plugin-cjs',
-			'autotool-plugin-esm-only',
-		]);
+		const installedPlugins = await findInstalledPlugins({ cwd: tempDir });
+		const discovered = installedPlugins.toSorted((a, b) => a.localeCompare(b));
+		expect(discovered).toEqual(['@scope/autotool-plugin-cjs', 'autotool-plugin-esm-only']);
 
 		expect(resolvePluginImportSpecifier('autotool-plugin-esm-only', tempDir)).toContain(
 			'entry.mjs',
@@ -107,7 +105,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(defaultDir, 'index.js'),
-			`throw new Error('should not dynamically load autotool-plugin-default');\n`,
+			"throw new Error('should not dynamically load autotool-plugin-default');\n",
 		);
 
 		const discovered = await findInstalledPlugins({ cwd: tempDir });
@@ -134,7 +132,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(dirMainPkg, 'dist', 'index.js'),
-			`export default { name: 'autotool-plugin-dir-main', elements: [] };\n`,
+			"export default { name: 'autotool-plugin-dir-main', elements: [] };\n",
 		);
 
 		await writeFile(
@@ -147,7 +145,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(arrayExpPkg, 'node.mjs'),
-			`export default { name: 'autotool-plugin-array-exp', elements: [] };\n`,
+			"export default { name: 'autotool-plugin-array-exp', elements: [] };\n",
 		);
 
 		await writeFile(
@@ -160,11 +158,11 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(nodeFirstPkg, 'node-entry.mjs'),
-			`export default { name: 'autotool-plugin-node-first', elements: [] };\n`,
+			"export default { name: 'autotool-plugin-node-first', elements: [] };\n",
 		);
 		await writeFile(
 			join(nodeFirstPkg, 'generic-esm.mjs'),
-			`export default { name: 'wrong-entry', elements: [] };\n`,
+			"export default { name: 'wrong-entry', elements: [] };\n",
 		);
 
 		expect(resolvePluginImportSpecifier('autotool-plugin-dir-main', tempDir)).toContain(
@@ -203,7 +201,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(subpathOnlyPkg, 'index.js'),
-			`export default { name: 'should-not-resolve', elements: [] };\n`,
+			"export default { name: 'should-not-resolve', elements: [] };\n",
 		);
 
 		expect(() => resolvePluginImportSpecifier('autotool-plugin-subpath-only', tempDir)).toThrow(
@@ -230,7 +228,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(execOnlyDir, 'index.js'),
-			`export default { name: 'autotool-plugin-exec-only', executors: { customOne: { type: 'customOne', execute: () => {} } } };\n`,
+			"export default { name: 'autotool-plugin-exec-only', executors: { customOne: { type: 'customOne', execute: () => {} } } };\n",
 		);
 
 		await writeFile(
@@ -243,7 +241,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		);
 		await writeFile(
 			join(valOnlyDir, 'index.js'),
-			`export default { name: 'autotool-plugin-val-only', validators: [() => []] };\n`,
+			"export default { name: 'autotool-plugin-val-only', validators: [() => []] };\n",
 		);
 
 		const loaded = await loadInstalledPlugins(
@@ -264,7 +262,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 			join(brokenDir, 'package.json'),
 			JSON.stringify({ name: 'autotool-plugin-broken', type: 'module', main: './index.js' }),
 		);
-		await writeFile(join(brokenDir, 'index.js'), `throw new Error('plugin init boom');\n`);
+		await writeFile(join(brokenDir, 'index.js'), "throw new Error('plugin init boom');\n");
 
 		await expect(
 			loadInstalledPlugins(['autotool-plugin-broken'], makePluginOptions(tempDir)),
@@ -277,7 +275,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 		await mkdir(escapePkg, { recursive: true });
 		await writeFile(
 			join(tempDir, 'node_modules', 'outside.js'),
-			`export default { name: 'outside', elements: [] };\n`,
+			"export default { name: 'outside', elements: [] };\n",
 		);
 		await writeFile(
 			join(escapePkg, 'package.json'),
@@ -295,7 +293,7 @@ describe('findInstalledPlugins and loadInstalledPlugins', () => {
 
 	it('rejects exports and main symlinks whose targets lie outside pluginDir', async () => {
 		const outsideFile = join(tempDir, 'outside-secret.mjs');
-		await writeFile(outsideFile, `export default { name: 'outside', elements: [] };\n`);
+		await writeFile(outsideFile, "export default { name: 'outside', elements: [] };\n");
 
 		const symlinkExportPkg = join(tempDir, 'node_modules', 'autotool-plugin-symlink-export');
 		await mkdir(symlinkExportPkg, { recursive: true });

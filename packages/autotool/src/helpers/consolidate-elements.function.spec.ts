@@ -143,19 +143,26 @@ describe('consolidateElementsAndFilterOutNonExecutable', () => {
 		const singleConsolidateMock = vi.fn((items: AutotoolElement[]) => items[0]);
 		const unusedConsolidateMock = vi.fn();
 
-		const localExecutorMap: ExecutorMap = new Map();
-		localExecutorMap.set(frozenExecutorName, {
-			type: frozenExecutorName,
-			execute: vi.fn(),
-			consolidate: singleConsolidateMock,
-			sourcePlugin: executorPlugin,
-		});
-		localExecutorMap.set('unusedConsolidable', {
-			type: 'unusedConsolidable',
-			execute: vi.fn(),
-			consolidate: unusedConsolidateMock,
-			sourcePlugin: executorPlugin,
-		});
+		const localExecutorMap: ExecutorMap = new Map([
+			[
+				frozenExecutorName,
+				{
+					type: frozenExecutorName,
+					execute: vi.fn(),
+					consolidate: singleConsolidateMock,
+					sourcePlugin: executorPlugin,
+				},
+			],
+			[
+				'unusedConsolidable',
+				{
+					type: 'unusedConsolidable',
+					execute: vi.fn(),
+					consolidate: unusedConsolidateMock,
+					sourcePlugin: executorPlugin,
+				},
+			],
+		]);
 
 		const elem1: PackageResolvedElement = deepFreeze({
 			element: { executor: frozenExecutorName },

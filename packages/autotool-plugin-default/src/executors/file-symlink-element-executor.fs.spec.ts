@@ -142,7 +142,8 @@ describe('autotoolElementFileSymlinkExecutor (real filesystem)', () => {
 			options,
 		);
 
-		expect((await lstat(target.targetFilePathAbsolute)).isSymbolicLink()).toBe(true);
+		const targetStats = await lstat(target.targetFilePathAbsolute);
+		expect(targetStats.isSymbolicLink()).toBe(true);
 		expect(await readFile(target.targetFilePathAbsolute, 'utf8')).toBe(
 			`// ${AUTOTOOL_MARK}\nfrom-plugin`,
 		);

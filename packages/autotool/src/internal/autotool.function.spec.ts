@@ -14,56 +14,52 @@ vi.mock('node:child_process', () => {
 	};
 });
 
+const writeWorkspaceRoot = async (rootDir: string) => {
+	await writeFile(join(rootDir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+	await writeFile(join(rootDir, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
+	await writeFile(
+		join(rootDir, 'package.json'),
+		JSON.stringify({
+			name: 'temp-workspace',
+			private: true,
+			keywords: [AUTOTOOL_MARK],
+			workspaces: ['packages/*'],
+			packageManager: 'pnpm@12.15.0',
+		}),
+	);
+};
+
+const writePlugin = async (
+	rootDir: string,
+	pluginName: string,
+	moduleSource: string,
+	staticFiles: Record<string, string> = {},
+) => {
+	const pluginDir = join(rootDir, 'node_modules', ...pluginName.split('/'));
+	await mkdir(pluginDir, { recursive: true });
+	await writeFile(
+		join(pluginDir, 'package.json'),
+		JSON.stringify({ name: pluginName, type: 'module', main: './index.js' }),
+	);
+	await writeFile(join(pluginDir, 'index.js'), moduleSource);
+	for (const [relPath, content] of Object.entries(staticFiles)) {
+		const fullPath = join(pluginDir, relPath);
+		await mkdir(join(fullPath, '..'), { recursive: true });
+		await writeFile(fullPath, content);
+	}
+};
+
 describe('autotool (end-to-end workspace integration)', () => {
 	let tempDir: string;
 	const logger = noopLogger;
 
-	const writeWorkspaceRoot = async (
-		rootDir: string,
-		extraPkgJson: Record<string, unknown> = {},
-	) => {
-		await writeFile(join(rootDir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
-		await writeFile(join(rootDir, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
-		await writeFile(
-			join(rootDir, 'package.json'),
-			JSON.stringify({
-				name: 'temp-workspace',
-				private: true,
-				keywords: [AUTOTOOL_MARK],
-				workspaces: ['packages/*'],
-				packageManager: 'pnpm@12.15.0',
-				...extraPkgJson,
-			}),
-		);
-	};
-
-	const writePlugin = async (
-		rootDir: string,
-		pluginName: string,
-		moduleSource: string,
-		staticFiles: Record<string, string> = {},
-	) => {
-		const pluginDir = join(rootDir, 'node_modules', ...pluginName.split('/'));
-		await mkdir(pluginDir, { recursive: true });
-		await writeFile(
-			join(pluginDir, 'package.json'),
-			JSON.stringify({ name: pluginName, type: 'module', main: './index.js' }),
-		);
-		await writeFile(join(pluginDir, 'index.js'), moduleSource);
-		for (const [relPath, content] of Object.entries(staticFiles)) {
-			const fullPath = join(pluginDir, relPath);
-			await mkdir(join(fullPath, '..'), { recursive: true });
-			await writeFile(fullPath, content);
-		}
-	};
-
 	beforeEach(async () => {
 		tempDir = await mkdtemp(join(tmpdir(), 'autotool-e2e-'));
-		delete process.env[AUTOTOOL_RECURSION_DEPTH_ENV];
+		vi.stubEnv(AUTOTOOL_RECURSION_DEPTH_ENV, undefined);
 	});
 
 	afterEach(async () => {
-		delete process.env[AUTOTOOL_RECURSION_DEPTH_ENV];
+		vi.unstubAllEnvs();
 		vi.clearAllMocks();
 		await rm(tempDir, { recursive: true, force: true });
 	});
@@ -122,7 +118,8 @@ describe('autotool (end-to-end workspace integration)', () => {
 		expect(await readFile(join(pkgDir, 'copied.txt'), 'utf8')).toBe(
 			`// ${AUTOTOOL_MARK}\nfor app\n`,
 		);
-		expect((await lstat(join(pkgDir, 'linked.txt'))).isSymbolicLink()).toBe(true);
+		const linkedStats = await lstat(join(pkgDir, 'linked.txt'));
+		expect(linkedStats.isSymbolicLink()).toBe(true);
 		await expect(lstat(join(pkgDir, 'obsolete.txt'))).rejects.toThrow();
 
 		const updatedPkg = JSON.parse(
@@ -268,6 +265,35 @@ describe('autotool (end-to-end workspace integration)', () => {
 		);
 	});
 
+	it('does not install the dependency that a custom element writes in a dryish run', async () => {
+		await writeWorkspaceRoot(tempDir);
+		await writePlugin(
+			tempDir,
+			'autotool-plugin-custom-dep',
+			`import { readFile, writeFile } from 'node:fs/promises';
+			export default {
+				name: 'autotool-plugin-custom-dep',
+				elements: [{
+					executor: 'custom',
+					packageKind: 'root',
+					apply: async (_element, { targetPackage: { packageJsonPath } }) => {
+						const packageJson = JSON.parse(await readFile(packageJsonPath, 'utf8'));
+						const devDependencies = { typescript: '^5.0.0' };
+						await writeFile(packageJsonPath, JSON.stringify({ ...packageJson, devDependencies }));
+					},
+				}],
+			};\n`,
+		);
+
+		await autotool({ cwd: tempDir, logger, dryish: true });
+
+		const rootPackageJson: unknown = JSON.parse(
+			await readFile(join(tempDir, 'package.json'), 'utf8'),
+		);
+		expect(rootPackageJson).toMatchObject({ devDependencies: { typescript: '^5.0.0' } });
+		expect(execFileSyncMock).toHaveBeenCalledTimes(0);
+	});
+
 	it('stops immediately when recursion depth is exhausted via option or environment', async () => {
 		await writeWorkspaceRoot(tempDir);
 		await writePlugin(
@@ -283,7 +309,7 @@ describe('autotool (end-to-end workspace integration)', () => {
 			autotool({ cwd: tempDir, logger, maxAllowedRecursion: 0 }),
 		).resolves.toBeUndefined();
 
-		process.env[AUTOTOOL_RECURSION_DEPTH_ENV] = '0';
+		vi.stubEnv(AUTOTOOL_RECURSION_DEPTH_ENV, '0');
 		await expect(autotool({ cwd: tempDir, logger })).resolves.toBeUndefined();
 	});
 });

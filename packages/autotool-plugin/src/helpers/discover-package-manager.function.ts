@@ -66,7 +66,7 @@ export const discoverPackageManager = async (
 
 			return {
 				packageManagerName: packageManagerName as PackageManagerName,
-				evidenceFound: evidenceFound.filter((result) => !!result).length,
+				evidenceFound: evidenceFound.filter(Boolean).length,
 			};
 		},
 	);

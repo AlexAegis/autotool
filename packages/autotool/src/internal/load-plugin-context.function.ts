@@ -27,10 +27,11 @@ export const loadContext = async (
 		logger: options.logger.getSubLogger({ name: 'discoverPackageManager' }),
 	});
 
-	const installedPlugins = (await findInstalledPlugins(options)).filter(
+	const discoveredPlugins = await findInstalledPlugins(options);
+	const installedPlugins = discoveredPlugins.filter(
 		(pluginPackageName) =>
 			pluginPackageName === defaultPlugin.name ||
-			!options.disabledPlugins.some((disabled) => disabled.test(pluginPackageName)),
+			options.disabledPlugins.every((disabled) => !disabled.test(pluginPackageName)),
 	);
 
 	const loadedPlugins: AutotoolPluginObject<AutotoolElement>[] = await loadInstalledPlugins(
@@ -49,7 +50,7 @@ export const loadContext = async (
 
 	const executorMap = createExecutorMap(plugins, options);
 	const validators = [...new Set(plugins.flatMap((plugin) => plugin.validators ?? []))];
-	options.logger.trace('executors loaded:', [...executorMap.keys()]);
+	options.logger.trace('executors loaded:', executorMap.keys().toArray());
 
 	options.logger.info(
 		'plugins loaded after filters:',

@@ -31,10 +31,10 @@ export const validate = async (
 					}));
 				},
 			);
-			return elementErrors.flat(1);
+			return elementErrors.flat();
 		},
 	);
-	const errors: PackageElementErrorWithSourceData[] = unflattenedErrors.flat(1);
+	const errors: PackageElementErrorWithSourceData[] = unflattenedErrors.flat();
 
 	if (errors.length > 0) {
 		options.logger.error('Error detected within setup elements!');
@@ -42,8 +42,7 @@ export const validate = async (
 			reportElementError(error, options);
 		}
 		return false;
-	} else {
-		options.logger.info('Valid elements, proceeding');
-		return true;
 	}
+	options.logger.info('Valid elements, proceeding');
+	return true;
 };

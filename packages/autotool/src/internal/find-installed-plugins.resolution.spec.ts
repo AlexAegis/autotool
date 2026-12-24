@@ -60,11 +60,11 @@ describe('findInstalledPlugins resolution edge cases', () => {
 		);
 		await writeFile(
 			join(pluginDir, 'dist', 'index.js'),
-			`export default { name: 'autotool-plugin-extless', elements: [] };\n`,
+			"export default { name: 'autotool-plugin-extless', elements: [] };\n",
 		);
 		await writeFile(
 			join(pluginDir, 'index.js'),
-			`export default { name: 'wrong-decoy', elements: [] };\n`,
+			"export default { name: 'wrong-decoy', elements: [] };\n",
 		);
 
 		const specifier = resolvePluginImportSpecifier('autotool-plugin-extless', tempDir);
@@ -86,7 +86,7 @@ describe('findInstalledPlugins resolution edge cases', () => {
 		);
 		await writeFile(
 			join(pluginDir, 'dist', 'valid.js'),
-			`export default { name: 'autotool-plugin-module-fallback', elements: [] };\n`,
+			"export default { name: 'autotool-plugin-module-fallback', elements: [] };\n",
 		);
 
 		expect(resolvePluginImportSpecifier('autotool-plugin-module-fallback', tempDir)).toContain(
@@ -94,30 +94,25 @@ describe('findInstalledPlugins resolution edge cases', () => {
 		);
 	});
 
-	it('treats null conditional export target as blocked instead of falling through to default', async () => {
-		const pluginDir = join(tempDir, 'node_modules', 'autotool-plugin-null-export');
-		await mkdir(pluginDir, { recursive: true });
-		await writeFile(
-			join(pluginDir, 'package.json'),
-			JSON.stringify({
-				name: 'autotool-plugin-null-export',
-				exports: {
-					'.': {
-						import: null,
-						default: './index.cjs',
-					},
-				},
-			}),
-		);
-		await writeFile(
-			join(pluginDir, 'index.cjs'),
-			`module.exports = { name: 'blocked-entry', elements: [] };\n`,
-		);
+	it.each(['null', '[null]'])(
+		'treats the conditional export target %s as blocked instead of falling through to default',
+		async (exportTarget) => {
+			const pluginDir = join(tempDir, 'node_modules', 'autotool-plugin-null-export');
+			await mkdir(pluginDir, { recursive: true });
+			await writeFile(
+				join(pluginDir, 'package.json'),
+				`{"name":"autotool-plugin-null-export","exports":{".":{"import":${exportTarget},"default":"./index.cjs"}}}`,
+			);
+			await writeFile(
+				join(pluginDir, 'index.cjs'),
+				"module.exports = { name: 'blocked-entry', elements: [] };\n",
+			);
 
-		expect(() => resolvePluginImportSpecifier('autotool-plugin-null-export', tempDir)).toThrow(
-			/does not export a root entry point/,
-		);
-	});
+			expect(() =>
+				resolvePluginImportSpecifier('autotool-plugin-null-export', tempDir),
+			).toThrow(/does not export a root entry point/);
+		},
+	);
 
 	it('filters out invalid non-plugin factory entries before reading plugin.name', async () => {
 		const pluginDir = join(tempDir, 'node_modules', 'autotool-plugin-mixed-factory');
@@ -132,7 +127,7 @@ describe('findInstalledPlugins resolution edge cases', () => {
 		);
 		await writeFile(
 			join(pluginDir, 'index.js'),
-			`export default () => [null, undefined, {}, { elements: [] }];\n`,
+			'export default () => [null, undefined, {}, { elements: [] }];\n',
 		);
 
 		const loaded = await loadInstalledPlugins(

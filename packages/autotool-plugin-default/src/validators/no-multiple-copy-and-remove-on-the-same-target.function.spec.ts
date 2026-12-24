@@ -1,8 +1,6 @@
 import { createMockLogger } from '@alexaegis/logging/mocks';
 import type {
 	AutotoolElementFileCopy,
-	AutotoolElementFileRemove,
-	AutotoolElementFileSymlink,
 	AutotoolElementPackageJson,
 	ExecutorMap,
 	NormalizedAutotoolPluginOptions,
@@ -34,13 +32,13 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 	};
 
 	const elementRemove: PackageResolvedElement = {
-		element: { executor: 'fileRemove' } as AutotoolElementFileRemove,
+		element: { executor: 'fileRemove' },
 		sourcePlugin: { name: 'a' },
 		workspacePackage: rootWorkspacePackage,
 	};
 
 	const elementSymlink: PackageResolvedElement = {
-		element: { executor: 'fileSymlink' } as AutotoolElementFileSymlink,
+		element: { executor: 'fileSymlink' },
 		sourcePlugin: { name: 'a' },
 		workspacePackage: rootWorkspacePackage,
 	};
@@ -178,11 +176,11 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 	});
 
 	it('should include all conflicting elements and deduplicated plugins for fileRemove + packageJson', async () => {
-		const removeFromPluginB: PackageResolvedElement = {
+		const pluginBRemoval: PackageResolvedElement = {
 			element: {
 				executor: 'fileRemove',
 				description: 'remove pkg',
-			} as AutotoolElementFileRemove,
+			},
 			sourcePlugin: { name: 'plugin-b' },
 			workspacePackage: rootWorkspacePackage,
 		};
@@ -199,7 +197,7 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 		const result = await validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget(
 			{
 				targetedElementsByFile: {
-					'package.json': [packageJsonFromPluginA, removeFromPluginB],
+					'package.json': [packageJsonFromPluginA, pluginBRemoval],
 				},
 				untargetedElements: [],
 				workspacePackage: rootWorkspacePackage,
@@ -214,14 +212,14 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 		expect(result[0]?.code).toBe('EOVERWRITE');
 		expect(result[0]?.sourceElements).toEqual([
 			packageJsonFromPluginA.element,
-			removeFromPluginB.element,
+			pluginBRemoval.element,
 		]);
 		expect(result[0]?.sourcePlugins).toEqual([{ name: 'plugin-a' }, { name: 'plugin-b' }]);
 	});
 
 	it('should include fileRemove attribution when conflicting with fileCopy', async () => {
-		const removeFromPluginB: PackageResolvedElement = {
-			element: { executor: 'fileRemove' } as AutotoolElementFileRemove,
+		const pluginBRemoval: PackageResolvedElement = {
+			element: { executor: 'fileRemove' },
 			sourcePlugin: { name: 'plugin-b' },
 			workspacePackage: rootWorkspacePackage,
 		};
@@ -229,7 +227,7 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 		const result = await validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget(
 			{
 				targetedElementsByFile: {
-					foo: [elementCopy, removeFromPluginB],
+					foo: [elementCopy, pluginBRemoval],
 				},
 				untargetedElements: [],
 				workspacePackage: rootWorkspacePackage,
@@ -241,7 +239,7 @@ describe('validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget', () =>
 		);
 
 		expect(result).toHaveLength(1);
-		expect(result[0]?.sourceElements).toEqual([elementCopy.element, removeFromPluginB.element]);
+		expect(result[0]?.sourceElements).toEqual([elementCopy.element, pluginBRemoval.element]);
 		expect(result[0]?.sourcePlugins).toEqual([{ name: 'a' }, { name: 'plugin-b' }]);
 	});
 });

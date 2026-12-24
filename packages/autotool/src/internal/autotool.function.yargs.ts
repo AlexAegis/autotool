@@ -21,9 +21,8 @@ export const yargsForAutotool = <T>(
 		NormalizedLogLevelOption &
 		Omit<AutotoolOptions, keyof LoggerOption>
 > => {
-	return yargsForCollectWorkspacePackagesOptions(
-		yargsForLogLevelOption(yargsForDryOption(yargsForForceOption(yargsForCwdOption(yargs)))),
-	)
+	const withRunOptions = yargsForDryOption(yargsForForceOption(yargsForCwdOption(yargs)));
+	return yargsForCollectWorkspacePackagesOptions(yargsForLogLevelOption(withRunOptions))
 		.option('dryish', {
 			boolean: true,
 			default: false,

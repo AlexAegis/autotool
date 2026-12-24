@@ -40,12 +40,16 @@ describe('groupAndConsolidateElementsByTargetFile', () => {
 
 	const testExecutorName = 'test';
 
-	const executorMap: ExecutorMap = new Map();
-	executorMap.set(testExecutorName, {
-		execute: vi.fn(),
-		type: testExecutorName,
-		sourcePlugin: fakeSourcePlugin,
-	});
+	const executorMap: ExecutorMap = new Map([
+		[
+			testExecutorName,
+			{
+				execute: vi.fn(),
+				type: testExecutorName,
+				sourcePlugin: fakeSourcePlugin,
+			},
+		],
+	]);
 
 	it('should group elements with the same targetFile into one', async () => {
 		const fooTarget = 'foo';
@@ -178,8 +182,8 @@ describe('groupAndConsolidateElementsByTargetFile', () => {
 			mockOptions,
 		);
 
-		expect(grouped.targetedElementsByFile['constructor']).toHaveLength(1);
+		expect(grouped.targetedElementsByFile.constructor).toHaveLength(1);
 		expect(grouped.targetedElementsByFile['__proto__']).toHaveLength(1);
-		expect(grouped.targetedElementsByFile['toString']).toBeUndefined();
+		expect(grouped.targetedElementsByFile).not.toHaveProperty('toString');
 	});
 });

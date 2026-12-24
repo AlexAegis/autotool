@@ -176,45 +176,50 @@ export const autotool = async (rawOptions: AutotoolOptions): Promise<void> => {
 		.flatMap((result) => result.addedAutotoolPlugins)
 		.filter((pluginName) => autotoolPluginFilterPredicate(pluginName, options));
 
-	if (results.some((result) => result.someDependencyChanged)) {
-		if (options.dry || options.dryish) {
-			options.logger.info(
-				'(Dry) Dependencies changed, skipping package installation with',
-				context.packageManager.name,
-			);
-			return;
-		}
-
-		options.logger.info(
-			'Some dependencies have changed! Installing packages using',
-			context.packageManager.name,
-		);
-		const { command, args, extraEnv } = getInstallCommandInvocation(
-			context.packageManager.name,
-			context.rootWorkspacePackage.packageJson.packageManager,
-			context.rootWorkspacePackage.packagePath,
-		);
-		execFileSync(command, args, {
-			cwd: context.rootWorkspacePackage.packagePath,
-			stdio: 'inherit',
-			env: {
-				...process.env,
-				...extraEnv,
-				[AUTOTOOL_RECURSION_DEPTH_ENV]: String(options.maxAllowedRecursion - 1),
-			},
-		});
-
-		if (addedAutotoolPlugins.length > 0) {
-			options.logger.info(
-				'New autotool plugins have been added! Re-executing autotool!',
-				addedAutotoolPlugins,
-			);
-			options.logger.info('Remaining recursions available:', options.maxAllowedRecursion - 1);
-
-			await autotool({
-				...options,
-				maxAllowedRecursion: options.maxAllowedRecursion - 1,
-			});
-		}
+	const someDependencyChanged = results.some((result) => result.someDependencyChanged);
+	if (!someDependencyChanged) {
+		return;
 	}
+
+	if (options.dry || options.dryish) {
+		options.logger.info(
+			'(Dry) Dependencies changed, skipping package installation with',
+			context.packageManager.name,
+		);
+		return;
+	}
+
+	options.logger.info(
+		'Some dependencies have changed! Installing packages using',
+		context.packageManager.name,
+	);
+	const { command, args, extraEnv } = getInstallCommandInvocation(
+		context.packageManager.name,
+		context.rootWorkspacePackage.packageJson.packageManager,
+		context.rootWorkspacePackage.packagePath,
+	);
+	execFileSync(command, args, {
+		cwd: context.rootWorkspacePackage.packagePath,
+		stdio: 'inherit',
+		env: {
+			...process.env,
+			...extraEnv,
+			[AUTOTOOL_RECURSION_DEPTH_ENV]: String(options.maxAllowedRecursion - 1),
+		},
+	});
+
+	if (addedAutotoolPlugins.length === 0) {
+		return;
+	}
+
+	options.logger.info(
+		'New autotool plugins have been added! Re-executing autotool!',
+		addedAutotoolPlugins,
+	);
+	options.logger.info('Remaining recursions available:', options.maxAllowedRecursion - 1);
+
+	await autotool({
+		...options,
+		maxAllowedRecursion: options.maxAllowedRecursion - 1,
+	});
 };

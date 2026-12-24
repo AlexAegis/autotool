@@ -79,7 +79,7 @@ describe('autotoolElementJsonExecutor (real filesystem tombstones and symlink sa
 		await mkdir(pkgDir, { recursive: true });
 		await writeFile(
 			target.targetFilePathAbsolute,
-			JSON.stringify(target.targetPackage.packageJson, null, 2),
+			JSON.stringify(target.targetPackage.packageJson, undefined, 2),
 		);
 
 		const element: AppliedElement<AutotoolElementPackageJson> = {
@@ -113,7 +113,7 @@ describe('autotoolElementJsonExecutor (real filesystem tombstones and symlink sa
 		await mkdir(pkgDir, { recursive: true });
 		await writeFile(
 			target.targetFilePathAbsolute,
-			JSON.stringify(target.targetPackage.packageJson, null, 2),
+			JSON.stringify(target.targetPackage.packageJson, undefined, 2),
 		);
 
 		const pass1: AppliedElement<AutotoolElementPackageJson> = {
@@ -156,7 +156,7 @@ describe('autotoolElementJsonExecutor (real filesystem tombstones and symlink sa
 		await mkdir(pkgDir, { recursive: true });
 
 		const outsidePath = join(tempDir, 'outside.json');
-		const originalOutside = JSON.stringify({ name: 'outside', untouched: true }, null, 2);
+		const originalOutside = JSON.stringify({ name: 'outside', untouched: true }, undefined, 2);
 		await writeFile(outsidePath, originalOutside);
 		await symlink(outsidePath, target.targetFilePathAbsolute);
 

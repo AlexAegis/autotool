@@ -30,10 +30,12 @@ const collectContributingPlugins = <Elements extends AutotoolElement>(
 	for (const packageElement of elements) {
 		const candidates = packageElement.sourcePlugins ?? [packageElement.sourcePlugin];
 		for (const plugin of candidates) {
-			if (isNotNullish(plugin) && !seenPluginNames.has(plugin.name)) {
-				seenPluginNames.add(plugin.name);
-				plugins.push(plugin);
+			if (!isNotNullish(plugin) || seenPluginNames.has(plugin.name)) {
+				continue;
 			}
+
+			seenPluginNames.add(plugin.name);
+			plugins.push(plugin);
 		}
 	}
 
@@ -99,9 +101,7 @@ export const consolidateElementsAndFilterOutNonExecutables = <
 				result.push({
 					element: clonedElement as Elements,
 					sourcePlugin: primarySourcePlugin,
-					...(contributingPlugins.length > 1
-						? { sourcePlugins: contributingPlugins }
-						: {}),
+					...(contributingPlugins.length > 1 && { sourcePlugins: contributingPlugins }),
 					workspacePackage,
 				});
 			}

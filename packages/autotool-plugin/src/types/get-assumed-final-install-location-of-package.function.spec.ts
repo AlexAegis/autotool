@@ -40,7 +40,8 @@ describe('getAssumedFinalInstallLocationOfPackage', () => {
 		'@../name',
 		'/abs/path',
 		'a/b/c',
-		'foo\\bar',
+		'@org/name/extra',
+		String.raw`foo\bar`,
 		'',
 	])('should reject invalid or traversing package name %j', (badName) => {
 		expect(() =>
@@ -62,7 +63,7 @@ describe('resolvePluginSourceFilePath', () => {
 		'../../../etc/passwd',
 		'../sibling/file.txt',
 		'/etc/passwd',
-		'C:\\Windows\\win.ini',
+		String.raw`C:\Windows\win.ini`,
 		'.',
 		'',
 	])('should reject sourceFile %j escaping or invalid', (badSource) => {

@@ -44,7 +44,7 @@ export const validateThereAreNoMultipleCopyAndRemoveElementsOnTheSameTarget: Aut
 					message: `There are more than one elements trying to copy to or remove "${targetFile}"`,
 					targetFile,
 					...getErrorSourcesFromPackageElement(conflictingElements),
-				} as ElementError;
+				};
 			})
 			.filter(isNotNullish);
 	};

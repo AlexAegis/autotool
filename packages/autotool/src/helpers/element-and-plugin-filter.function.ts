@@ -17,7 +17,7 @@ export const elementAndPluginFilter = (
 			workspacePackage.packageJson,
 			filter.packageJsonFilter as JsonMatcher,
 		);
-		result = result && packageJsonMatch;
+		result &&= packageJsonMatch;
 	}
 
 	const disabledPlugins = (
@@ -25,7 +25,7 @@ export const elementAndPluginFilter = (
 	)?.disabledPlugins;
 
 	if (Array.isArray(disabledPlugins)) {
-		result = result && !disabledPlugins.includes(plugin.name);
+		result &&= !disabledPlugins.includes(plugin.name);
 	}
 
 	return result;

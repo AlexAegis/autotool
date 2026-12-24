@@ -15,52 +15,52 @@ vi.mock('node:child_process', () => {
 	};
 });
 
+const writeWorkspaceRoot = async (
+	rootDir: string,
+	extraPkgJson: Record<string, unknown> = {},
+	lockfile = 'pnpm-lock.yaml',
+) => {
+	await writeFile(join(rootDir, lockfile), 'lockfileVersion: 9.0\n');
+	await writeFile(join(rootDir, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
+	await writeFile(
+		join(rootDir, 'package.json'),
+		JSON.stringify({
+			name: 'temp-workspace',
+			private: true,
+			keywords: [AUTOTOOL_MARK],
+			workspaces: ['packages/*'],
+			packageManager: 'pnpm@12.15.0',
+			...extraPkgJson,
+		}),
+	);
+};
+
+const writePlugin = async (rootDir: string, pluginName: string, moduleSource: string) => {
+	const pluginDir = join(rootDir, 'node_modules', ...pluginName.split('/'));
+	await mkdir(pluginDir, { recursive: true });
+	await writeFile(
+		join(pluginDir, 'package.json'),
+		JSON.stringify({ name: pluginName, type: 'module', main: './index.js' }),
+	);
+	await writeFile(join(pluginDir, 'index.js'), moduleSource);
+};
+
 describe('autotool (recursion guards and install cwd)', () => {
 	let tempDir: string;
 	const logger = noopLogger;
 
-	const writeWorkspaceRoot = async (
-		rootDir: string,
-		extraPkgJson: Record<string, unknown> = {},
-		lockfile = 'pnpm-lock.yaml',
-	) => {
-		await writeFile(join(rootDir, lockfile), 'lockfileVersion: 9.0\n');
-		await writeFile(join(rootDir, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
-		await writeFile(
-			join(rootDir, 'package.json'),
-			JSON.stringify({
-				name: 'temp-workspace',
-				private: true,
-				keywords: [AUTOTOOL_MARK],
-				workspaces: ['packages/*'],
-				packageManager: 'pnpm@12.15.0',
-				...extraPkgJson,
-			}),
-		);
-	};
-
-	const writePlugin = async (rootDir: string, pluginName: string, moduleSource: string) => {
-		const pluginDir = join(rootDir, 'node_modules', ...pluginName.split('/'));
-		await mkdir(pluginDir, { recursive: true });
-		await writeFile(
-			join(pluginDir, 'package.json'),
-			JSON.stringify({ name: pluginName, type: 'module', main: './index.js' }),
-		);
-		await writeFile(join(pluginDir, 'index.js'), moduleSource);
-	};
-
 	beforeEach(async () => {
 		tempDir = await mkdtemp(join(tmpdir(), 'autotool-recursion-'));
-		delete process.env[AUTOTOOL_RECURSION_DEPTH_ENV];
+		vi.stubEnv(AUTOTOOL_RECURSION_DEPTH_ENV, undefined);
 	});
 
 	afterEach(async () => {
-		delete process.env[AUTOTOOL_RECURSION_DEPTH_ENV];
+		vi.unstubAllEnvs();
 		vi.clearAllMocks();
 		await rm(tempDir, { recursive: true, force: true });
 	});
 
-	it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1.5, 0, -1])(
+	it.each([NaN, Infinity, -Infinity, 1.5, 0, -1])(
 		'stops immediately for non-safe-integer or non-positive maxAllowedRecursion %s',
 		async (limit) => {
 			await writeWorkspaceRoot(tempDir);
@@ -93,7 +93,7 @@ describe('autotool (recursion guards and install cwd)', () => {
 				};\n`,
 			);
 
-			process.env[AUTOTOOL_RECURSION_DEPTH_ENV] = envValue;
+			vi.stubEnv(AUTOTOOL_RECURSION_DEPTH_ENV, envValue);
 			await expect(autotool({ cwd: tempDir, logger })).resolves.toBeUndefined();
 			expect(execFileSyncMock).not.toHaveBeenCalled();
 		},
@@ -158,6 +158,27 @@ describe('autotool (recursion guards and install cwd)', () => {
 		};
 		expect(rootPkg.devDependencies?.['autotool-plugin-stage2']).toBe('^1.0.0');
 		expect(rootPkg.scripts?.['stage2']).toBe('ran');
+	});
+
+	it('installs once and does not run again when no plugin was added', async () => {
+		await writeWorkspaceRoot(tempDir);
+		await writePlugin(
+			tempDir,
+			'autotool-plugin-counter',
+			`let run = 0;
+			export default () => ({
+				name: 'autotool-plugin-counter',
+				elements: [{
+					executor: 'packageJson',
+					packageKind: 'root',
+					data: { devDependencies: { counted: '^1.0.' + ++run } },
+				}],
+			});\n`,
+		);
+
+		await autotool({ cwd: tempDir, logger });
+
+		expect(execFileSyncMock).toHaveBeenCalledTimes(1);
 	});
 
 	it('runs package manager install in workspace root when invoked from a subpackage and configures yarn env', async () => {

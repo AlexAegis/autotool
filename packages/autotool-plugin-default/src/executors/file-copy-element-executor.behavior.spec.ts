@@ -157,6 +157,31 @@ describe('autotoolElementFileCopyExecutor (real filesystem and behavior)', () =>
 		expect(mockLogger.warn).not.toHaveBeenCalled();
 	});
 
+	it('reads the template again after a failed read in the same run', async () => {
+		const templatePath = join(tempDir, 'node_modules', 'plugin-a', 'static', 'template.txt');
+		await mkdir(templatePath, { recursive: true });
+
+		const { options, makeTarget, pkgA } = makeContext(tempDir);
+		const element: AppliedElement<AutotoolElementFileCopy> = {
+			executor: 'fileCopy',
+			sourcePluginPackageName: 'plugin-a',
+			sourceFile: 'static/template.txt',
+		};
+		const target = makeTarget(pkgA, 'out.txt');
+
+		await expect(
+			autotoolElementFileCopyExecutor.execute(element, target, options),
+		).rejects.toThrow('EISDIR');
+
+		await rm(templatePath, { recursive: true });
+		await writeFile(templatePath, `// ${AUTOTOOL_MARK}\ntemplate`);
+		await autotoolElementFileCopyExecutor.execute(element, target, options);
+
+		expect(await readFile(target.targetFilePathAbsolute, 'utf8')).toBe(
+			`// ${AUTOTOOL_MARK}\ntemplate`,
+		);
+	});
+
 	it('rejects sourceFile traversal outside the plugin directory', async () => {
 		const { options, makeTarget, pkgA } = makeContext(tempDir);
 		const element: AppliedElement<AutotoolElementFileCopy> = {
@@ -208,7 +233,9 @@ describe('autotoolElementFileCopyExecutor (real filesystem and behavior)', () =>
 		);
 		await writeFile(
 			join(pluginStaticDir, 'App.svelte'),
-			`<!-- ${AUTOTOOL_MARK} -->\n<script>const x=1</script><div>{x}</div>\n`,
+			[`<!-- ${AUTOTOOL_MARK} -->`, '<script>const x=1</script><div>{x}</div>', ''].join(
+				'\n',
+			),
 		);
 
 		const requireFromHere = createRequire(import.meta.url);

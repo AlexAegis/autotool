@@ -28,6 +28,8 @@ const CJS_EXPORT_CONDITIONS: ReadonlySet<string> = new Set(['node', 'require', '
 const ENTRY_EXTENSIONS = ['.mjs', '.js', '.cjs'] as const;
 const INDEX_FILES = ['index.mjs', 'index.js', 'index.cjs'] as const;
 
+const BLOCKED_EXPORT = Symbol('blocked export');
+
 const isRegularFile = (filePath: string): boolean => {
 	try {
 		return statSync(filePath).isFile();
@@ -79,9 +81,9 @@ const assertRealFileWithinPluginDir = (
 const extractExportTarget = (
 	exportsField: unknown,
 	conditions: ReadonlySet<string>,
-): string | null | undefined => {
+): string | typeof BLOCKED_EXPORT | undefined => {
 	if (exportsField === null) {
-		return null;
+		return BLOCKED_EXPORT;
 	}
 
 	if (exportsField === undefined) {
@@ -93,17 +95,17 @@ const extractExportTarget = (
 	}
 
 	if (Array.isArray(exportsField)) {
-		let sawNull = false;
+		let sawBlocked = false;
 		for (const item of exportsField) {
 			const matched = extractExportTarget(item, conditions);
 			if (typeof matched === 'string') {
 				return matched;
 			}
-			if (matched === null) {
-				sawNull = true;
+			if (matched === BLOCKED_EXPORT) {
+				sawBlocked = true;
 			}
 		}
-		return sawNull ? null : undefined;
+		return sawBlocked ? BLOCKED_EXPORT : undefined;
 	}
 
 	if (!isObject(exportsField)) {
@@ -113,18 +115,17 @@ const extractExportTarget = (
 	const record = exportsField as Record<string, unknown>;
 	const keys = Object.keys(record);
 	if (keys.some((key) => key.startsWith('.'))) {
-		if (!('.' in record)) {
-			return undefined;
-		}
-		return extractExportTarget(record['.'], conditions);
+		return '.' in record ? extractExportTarget(record['.'], conditions) : undefined;
 	}
 
 	for (const [condition, target] of Object.entries(record)) {
-		if (conditions.has(condition)) {
-			const nested = extractExportTarget(target, conditions);
-			if (nested !== undefined) {
-				return nested;
-			}
+		if (!conditions.has(condition)) {
+			continue;
+		}
+
+		const nested = extractExportTarget(target, conditions);
+		if (nested !== undefined) {
+			return nested;
 		}
 	}
 
@@ -225,9 +226,7 @@ export const resolvePluginImportSpecifier = (name: string, cwd: string): string 
 		if (rawPkgJson.exports !== undefined) {
 			const esmExport = extractExportTarget(rawPkgJson.exports, ESM_EXPORT_CONDITIONS);
 			const exportEntry =
-				esmExport === undefined
-					? extractExportTarget(rawPkgJson.exports, CJS_EXPORT_CONDITIONS)
-					: esmExport;
+				esmExport ?? extractExportTarget(rawPkgJson.exports, CJS_EXPORT_CONDITIONS);
 			if (typeof exportEntry !== 'string' || exportEntry.length === 0) {
 				throw new Error(
 					`Plugin "${name}" does not export a root entry point (".") in package.json`,
@@ -337,11 +336,8 @@ export const loadPlugin = async <Elements extends AutotoolElement>(
 		});
 
 		return Array.isArray(factoryResult) ? factoryResult : [factoryResult];
-	} else if (isAutotoolPluginObject(plugin)) {
-		return [plugin];
-	} else {
-		return [];
 	}
+	return isAutotoolPluginObject(plugin) ? [plugin] : [];
 };
 
 export const loadInstalledPlugins = async (
@@ -370,12 +366,12 @@ export const loadInstalledPlugins = async (
 			: loadPlugin(modulePrefDefault, name, options));
 
 		return resolvedPlugins
-			.flat(1)
+			.flat()
 			.filter(isAutotoolPluginObject)
 			.map((plugin) => ({ ...plugin, name: plugin.name || name }));
 	});
 
-	const result = loadedPlugins.flat(1);
+	const result = loadedPlugins.flat();
 	result.unshift(defaultPlugin as AutotoolPluginObject<AutotoolElement>);
 
 	deepFreeze(result);

@@ -5,7 +5,6 @@ import type { PackageManager } from '../helpers/discover-package-manager.functio
 import {
 	normalizeAutotoolPluginOptions,
 	type AutotoolPluginOptions,
-	type NormalizedAutotoolPluginOptions,
 } from './autotool-plugin.options.js';
 
 describe('normalizeAutotoolPluginOptions', () => {
@@ -38,7 +37,7 @@ describe('normalizeAutotoolPluginOptions', () => {
 			rootWorkspacePackage,
 			allWorkspacePackages: [rootWorkspacePackage],
 			packageManager,
-		} as NormalizedAutotoolPluginOptions);
+		});
 	});
 
 	it('should use the provided values when defined', () => {

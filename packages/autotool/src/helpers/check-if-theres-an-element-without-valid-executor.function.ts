@@ -7,13 +7,16 @@ export const checkIfTheresAnElementWithoutValidExecutor = (
 ): boolean => {
 	let failed = false;
 	for (const plugin of context.plugins) {
-		for (const element of plugin.elements ?? []) {
-			if (!context.executorMap.has(element.executor)) {
-				failed = true;
-				options.logger.error(
-					`Plugin ${plugin.name} contains an element with no executor: ${element.executor}`,
-				);
+		const elements = plugin.elements ?? [];
+		for (const element of elements) {
+			if (context.executorMap.has(element.executor)) {
+				continue;
 			}
+
+			failed = true;
+			options.logger.error(
+				`Plugin ${plugin.name} contains an element with no executor: ${element.executor}`,
+			);
 		}
 	}
 	return failed;

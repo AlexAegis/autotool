@@ -16,7 +16,7 @@ import { autotoolElementJsonExecutor } from './package-json-element-executor.js'
 const writeJsonMock = vi.hoisted(() => vi.fn());
 const readJsonMock = vi.hoisted(() => vi.fn<(_: string) => PackageJson>());
 const createNormalizerMock = vi.hoisted(() =>
-	vi.fn(async () => (pref?: unknown) => pref as string[] | undefined),
+	vi.fn().mockResolvedValue((pref?: unknown) => pref as string[] | undefined),
 );
 
 vi.mock('@alexaegis/fs', () => {
@@ -291,8 +291,34 @@ describe('autotoolElementJsonExecutor (consolidation, workspace ranges, and cach
 		expect(createNormalizerMock).toHaveBeenCalledTimes(1);
 	});
 
+	it('creates the sorting preference normalizer again after a failed creation in the same run', async () => {
+		readJsonMock.mockResolvedValue({ name: 'consumer' });
+		createNormalizerMock.mockRejectedValueOnce(new Error('normalizer boom'));
+		const element: AppliedElement<AutotoolElementPackageJson> = {
+			executor: 'packageJson',
+			data: { private: true },
+		};
+		const target: ElementTarget = {
+			targetPackage: consumerPkg,
+			rootPackage,
+			allWorkspacePackages: [rootPackage, consumerPkg],
+			packageManager,
+			targetFilePackageRelative: 'package.json',
+			targetFilePath: 'packages/consumer/package.json',
+			targetFilePathAbsolute: '/project/packages/consumer/package.json',
+		};
+
+		await expect(
+			autotoolElementJsonExecutor.execute(element, target, defaultOptions),
+		).rejects.toThrow('normalizer boom');
+		await autotoolElementJsonExecutor.execute(element, target, defaultOptions);
+
+		expect(createNormalizerMock).toHaveBeenCalledTimes(2);
+		expect(writeJsonMock).toHaveBeenCalledTimes(1);
+	});
+
 	it('preserves same-pass devDependencies: undefined deletion without resurrecting earlier entries', () => {
-		const addDeps: AppliedElement<AutotoolElementPackageJson> = {
+		const elementWithDeps: AppliedElement<AutotoolElementPackageJson> = {
 			executor: 'packageJson',
 			data: {
 				devDependencies: {
@@ -300,14 +326,17 @@ describe('autotoolElementJsonExecutor (consolidation, workspace ranges, and cach
 				},
 			},
 		};
-		const clearDeps: AppliedElement<AutotoolElementPackageJson> = {
+		const elementWithoutDeps: AppliedElement<AutotoolElementPackageJson> = {
 			executor: 'packageJson',
 			data: {
 				devDependencies: undefined,
 			} as unknown as PackageJson,
 		};
 
-		const consolidated = autotoolElementJsonExecutor.consolidate?.([addDeps, clearDeps]);
+		const consolidated = autotoolElementJsonExecutor.consolidate?.([
+			elementWithDeps,
+			elementWithoutDeps,
+		]);
 		expect(consolidated).toBeDefined();
 		expect(Array.isArray(consolidated)).toBe(false);
 		const singleConsolidated = consolidated as AppliedElement<AutotoolElementPackageJson>;

@@ -7,25 +7,22 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { normalizeAutotoolOptions } from '../plugin/autotool.function.options.js';
 import { discoverPackageManager } from './discover-package-manager.function.js';
 
+const makeRootPackage = (packagePath: string, packageManager?: string): RootWorkspacePackage => ({
+	packageKind: 'root',
+	workspacePackagePatterns: [],
+	packagePath,
+	packageJsonPath: join(packagePath, 'package.json'),
+	packagePathFromRootPackage: '.',
+	packageJson: {
+		name: 'test-workspace',
+		...(packageManager && {
+			packageManager: packageManager as NonNullable<PackageJson['packageManager']>,
+		}),
+	},
+});
+
 describe('discoverPackageManager', () => {
 	let tempDir: string;
-
-	const makeRootPackage = (
-		packagePath: string,
-		packageManager?: string,
-	): RootWorkspacePackage => ({
-		packageKind: 'root',
-		workspacePackagePatterns: [],
-		packagePath,
-		packageJsonPath: join(packagePath, 'package.json'),
-		packagePathFromRootPackage: '.',
-		packageJson: {
-			name: 'test-workspace',
-			...(packageManager
-				? { packageManager: packageManager as NonNullable<PackageJson['packageManager']> }
-				: {}),
-		},
-	});
 
 	beforeEach(async () => {
 		tempDir = await mkdtemp(join(tmpdir(), 'autotool-pm-'));

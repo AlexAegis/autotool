@@ -13,7 +13,6 @@ export const createExecutorMap = <Elements extends AutotoolElement = AutotoolEle
 ): ExecutorMap<Elements> => {
 	return plugins.reduce((executorMap, plugin) => {
 		if (plugin.executors) {
-			plugin.executors;
 			for (const [key, executor] of Object.entries<AutotoolElementExecutor<Elements>>(
 				plugin.executors,
 			)) {

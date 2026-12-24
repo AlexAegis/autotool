@@ -10,18 +10,11 @@ export const isValidPackageName = (packageJsonName: string): boolean => {
 	}
 
 	const segments = packageJsonName.split('/');
-	if (segments.length === 1) {
-		return VALID_UNSCOPED_PACKAGE_SEGMENT.test(segments[0] ?? '');
-	}
-
-	if (segments.length === 2) {
-		return (
-			VALID_SCOPED_PACKAGE_SCOPE.test(segments[0] ?? '') &&
-			VALID_UNSCOPED_PACKAGE_SEGMENT.test(segments[1] ?? '')
-		);
-	}
-
-	return false;
+	return segments.length === 1
+		? VALID_UNSCOPED_PACKAGE_SEGMENT.test(segments[0] ?? '')
+		: segments.length === 2 &&
+				VALID_SCOPED_PACKAGE_SCOPE.test(segments[0] ?? '') &&
+				VALID_UNSCOPED_PACKAGE_SEGMENT.test(segments[1] ?? '');
 };
 
 export const isPathWithinDirectory = (directoryPath: string, candidatePath: string): boolean => {

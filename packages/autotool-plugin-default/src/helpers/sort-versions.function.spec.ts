@@ -58,8 +58,15 @@ describe('sortVersions', () => {
 		expect(sortVersions([undefined, undefined])).toEqual(['*', '*']);
 	});
 
+	it('should sort a version with a protocol above valid semver versions', () => {
+		expect(sortVersions(['workspace:^1.0.0', '^2.0.0'])).toEqual([
+			'^2.0.0',
+			'workspace:^1.0.0',
+		]);
+	});
+
 	it('should sort empty and whitespace-only strings below valid semver versions', () => {
 		expect(sortVersions(['^1.0.0', ''])).toEqual(['', '^1.0.0']);
-		expect(sortVersions(['^1.0.0', '   '])).toEqual(['   ', '^1.0.0']);
+		expect(sortVersions(['^1.0.0', ' '.repeat(3)])).toEqual([' '.repeat(3), '^1.0.0']);
 	});
 });

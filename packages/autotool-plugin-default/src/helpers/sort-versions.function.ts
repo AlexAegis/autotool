@@ -1,8 +1,8 @@
 import { coerce, compareBuild, minVersion, parse, validRange, type SemVer } from 'semver';
 
-const parseComparableVersion = (version: string | undefined): SemVer | null => {
+const parseComparableVersion = (version: string | undefined): SemVer | undefined => {
 	if (!version) {
-		return null;
+		return undefined;
 	}
 
 	const parsed = parse(version);
@@ -17,14 +17,12 @@ const parseComparableVersion = (version: string | undefined): SemVer | null => {
 		}
 	}
 
-	if (version.includes(':')) {
-		return null;
-	}
-
-	return coerce(version, { includePrerelease: true });
+	return version.includes(':')
+		? undefined
+		: (coerce(version, { includePrerelease: true }) ?? undefined);
 };
 
-const getVersionTier = (version: string | undefined, parsedVersion: SemVer | null): number => {
+const getVersionTier = (version: string | undefined, parsedVersion: SemVer | undefined): number => {
 	if (!version || version.trim() === '') {
 		return 0;
 	}
@@ -42,16 +40,14 @@ export const sortVersions = (versions: (string | undefined)[]): string[] => {
 				tier: getVersionTier(version, parsedVersion),
 			};
 		})
-		.sort((a, b) => {
+		.toSorted((a, b) => {
 			if (a.tier !== b.tier) {
 				return a.tier - b.tier;
 			}
 
-			if (a.parsedVersion && b.parsedVersion) {
-				return compareBuild(a.parsedVersion, b.parsedVersion);
-			}
-
-			return 0;
+			return a.parsedVersion && b.parsedVersion
+				? compareBuild(a.parsedVersion, b.parsedVersion)
+				: 0;
 		})
 		.map((v) => v.version ?? '*');
 };

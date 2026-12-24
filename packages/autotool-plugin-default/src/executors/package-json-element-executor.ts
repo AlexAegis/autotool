@@ -5,7 +5,6 @@ import {
 	isObject,
 	mapObject,
 	sortObject,
-	type DetailedObjectKeyOrder,
 	type ObjectKeyOrder,
 } from '@alexaegis/common';
 import { readJson, writeJson } from '@alexaegis/fs';
@@ -41,8 +40,7 @@ const fillTemplateVariablesPreservingUndefined = (
 
 	if (isObject(value)) {
 		const result: Record<string, unknown> = {};
-		for (const key of Object.keys(value)) {
-			const entryValue = (value as Record<string, unknown>)[key];
+		for (const [key, entryValue] of Object.entries(value)) {
 			result[key] =
 				entryValue === undefined
 					? undefined
@@ -80,13 +78,17 @@ const getCachedSortingPreferenceNormalizer = (
 		return cached;
 	}
 
-	const normalizerPromise = createJsonSortingPreferenceNormalizer(targetFileName, {
-		cwd: workspaceRoot,
-	}).catch((error: unknown) => {
-		runCache.delete(cacheKey);
-		throw error;
-	});
-
+	const createNormalizer = async (): Promise<SortingPreferenceNormalizer> => {
+		try {
+			return await createJsonSortingPreferenceNormalizer(targetFileName, {
+				cwd: workspaceRoot,
+			});
+		} catch (error) {
+			runCache.delete(cacheKey);
+			throw error;
+		}
+	};
+	const normalizerPromise = createNormalizer();
 	runCache.set(cacheKey, normalizerPromise);
 	return normalizerPromise;
 };
@@ -115,29 +117,27 @@ const mergeObjectKeyOrder = (base: ObjectKeyOrder, next: ObjectKeyOrder): Object
 
 	for (const entry of next) {
 		if (typeof entry === 'string') {
-			const alreadyPresent = result.some((existing) =>
-				typeof existing === 'string' ? existing === entry : existing.key === entry,
+			const alreadyPresent = result.some(
+				(existing) => (typeof existing === 'string' ? existing : existing.key) === entry,
 			);
 			if (!alreadyPresent) {
 				result.push(entry);
 			}
 		} else {
-			const existingIndex = result.findIndex((existing) =>
-				typeof existing === 'string' ? existing === entry.key : existing.key === entry.key,
+			const existingIndex = result.findIndex(
+				(existing) =>
+					(typeof existing === 'string' ? existing : existing.key) === entry.key,
 			);
-			if (existingIndex === -1) {
+			const existing = result[existingIndex];
+			if (existing === undefined) {
 				result.push({ key: entry.key, order: [...entry.order] });
 			} else {
-				const existing = result[existingIndex];
 				result[existingIndex] =
 					typeof existing === 'string'
 						? { key: entry.key, order: [...entry.order] }
 						: {
-								key: (existing as DetailedObjectKeyOrder).key,
-								order: mergeObjectKeyOrder(
-									(existing as DetailedObjectKeyOrder).order,
-									entry.order,
-								),
+								key: existing.key,
+								order: mergeObjectKeyOrder(existing.order, entry.order),
 							};
 			}
 		}
@@ -173,8 +173,8 @@ const consolidatePassData = (
 		let mergedField: Dependency = {};
 		const deletedKeys = new Set<string>();
 		for (const deps of dependencyMaps) {
-			for (const key of Object.keys(deps)) {
-				if (deps[key] === undefined) {
+			for (const [key, version] of Object.entries(deps)) {
+				if (version === undefined) {
 					deletedKeys.add(key);
 				}
 			}
@@ -218,10 +218,11 @@ export const autotoolElementJsonExecutor: AutotoolElementExecutor<AutotoolElemen
 		const naivelyMerged = deepMerge([packageJson, packageJsonUpdates], { dropKeys: false });
 
 		let targetPackageJson = PACKAGE_JSON_DEPENDENCY_FIELDS.reduce((acc, dependencyFieldKey) => {
-			if (packageJsonUpdates[dependencyFieldKey]) {
+			const dependencyUpdates = packageJsonUpdates[dependencyFieldKey];
+			if (dependencyUpdates) {
 				acc[dependencyFieldKey] = mergeDependencies(
 					packageJson[dependencyFieldKey],
-					packageJsonUpdates[dependencyFieldKey] as Dependency,
+					dependencyUpdates,
 				);
 			}
 
@@ -307,14 +308,14 @@ export const autotoolElementJsonExecutor: AutotoolElementExecutor<AutotoolElemen
 			}
 		}
 
-		const orderedPasses = [...groupedByPass.entries()].sort(([a], [b]) => a - b);
+		const orderedPasses = [...groupedByPass].toSorted(([a], [b]) => a - b);
 		const elementsOrderedByPass = orderedPasses.flatMap(([, passElements]) => passElements);
 
 		let mergedData: PackageJson | undefined;
 		for (const [, passElements] of orderedPasses) {
 			const passData = consolidatePassData(passElements);
 			mergedData = mergedData
-				? (deepMerge([mergedData, passData], { dropKeys: false }) as PackageJson)
+				? deepMerge([mergedData, passData], { dropKeys: false })
 				: passData;
 		}
 
@@ -328,9 +329,10 @@ export const autotoolElementJsonExecutor: AutotoolElementExecutor<AutotoolElemen
 				Object.assign(mergedTemplateVariables, element.templateVariables);
 			}
 			if (element.sortingPreference) {
-				mergedSortingPreference = mergedSortingPreference
-					? mergeObjectKeyOrder(mergedSortingPreference, element.sortingPreference)
-					: mergeObjectKeyOrder([], element.sortingPreference);
+				mergedSortingPreference = mergeObjectKeyOrder(
+					mergedSortingPreference ?? [],
+					element.sortingPreference,
+				);
 			}
 		}
 
@@ -339,10 +341,8 @@ export const autotoolElementJsonExecutor: AutotoolElementExecutor<AutotoolElemen
 			? {
 					...baseElement,
 					data: mergedData,
-					...(hasTemplateVariables ? { templateVariables: mergedTemplateVariables } : {}),
-					...(mergedSortingPreference
-						? { sortingPreference: mergedSortingPreference }
-						: {}),
+					...(hasTemplateVariables && { templateVariables: mergedTemplateVariables }),
+					...(mergedSortingPreference && { sortingPreference: mergedSortingPreference }),
 				}
 			: undefined;
 	},

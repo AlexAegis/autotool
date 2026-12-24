@@ -137,11 +137,10 @@ export const executeElementsOnPackage = async (
 					if (options.dry) {
 						elementLogger.info('Dry execution, skipping ' + logMessage);
 					} else {
-						if (options.dryish) {
-							elementLogger.info('Dryish execution, running ' + logMessage);
-						} else {
-							elementLogger.info('Executing ' + logMessage);
-						}
+						elementLogger.info(
+							(options.dryish ? 'Dryish execution, running ' : 'Executing ') +
+								logMessage,
+						);
 						await executor.execute(resolvedElement.element, target, {
 							...elementOptions,
 							logger: elementLogger,
@@ -156,20 +155,23 @@ export const executeElementsOnPackage = async (
 
 	const targetErrors: Error[] = [];
 	for (const [index, settledResult] of settledResults.entries()) {
-		if (settledResult.status === 'rejected') {
-			const targetFile = targetedEntries[index]?.[0] ?? '<unknown>';
-			const err = toError(settledResult.reason);
-			options.logger.error(
-				`Failed to execute elements targeting "${targetFile}" at "${packageElements.workspacePackage.packagePathFromRootPackage}":`,
-				err,
-			);
-			targetErrors.push(err);
+		if (settledResult.status !== 'rejected') {
+			continue;
 		}
+
+		const targetFile = targetedEntries[index]?.[0] ?? '<unknown>';
+		const err = toError(settledResult.reason);
+		options.logger.error(
+			`Failed to execute elements targeting "${targetFile}" at "${packageElements.workspacePackage.packagePathFromRootPackage}":`,
+			err,
+		);
+		targetErrors.push(err);
 	}
 
 	if (targetErrors.length === 1 && targetErrors[0]) {
 		throw targetErrors[0];
-	} else if (targetErrors.length > 1) {
+	}
+	if (targetErrors.length > 1) {
 		throw new AggregateError(
 			targetErrors,
 			`Failed to execute elements on ${targetErrors.length} targets in "${packageElements.workspacePackage.packagePathFromRootPackage}"`,
@@ -194,11 +196,9 @@ export const executeElementsOnPackage = async (
 			if (options.dry) {
 				elementLogger.info('Dry execution, skipping ' + logMessage);
 			} else {
-				if (options.dryish) {
-					elementLogger.info('Dryish execution, running ' + logMessage);
-				} else {
-					elementLogger.info('Executing ' + logMessage);
-				}
+				elementLogger.info(
+					(options.dryish ? 'Dryish execution, running ' : 'Executing ') + logMessage,
+				);
 				await executor.execute(resolvedElement.element, untarget, {
 					...elementOptions,
 					logger: elementLogger,

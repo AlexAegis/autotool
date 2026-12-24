@@ -90,8 +90,7 @@ describe('autotoolElementFileRemoveExecutor', () => {
 
 	it('should not throw if the target file does not exist, but log a warning', async () => {
 		rmMock.mockImplementationOnce(() => {
-			// eslint-disable-next-line @typescript-eslint/no-throw-literal,@typescript-eslint/only-throw-error
-			throw { code: 'ENOENT' };
+			throw Object.assign(new Error('no such file'), { code: 'ENOENT' });
 		});
 
 		await autotoolElementFileRemoveExecutor.execute(fakeResolvedElement, fakeTarget, {

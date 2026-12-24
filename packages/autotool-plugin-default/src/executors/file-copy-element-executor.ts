@@ -34,13 +34,15 @@ const readSourceFileCached = async (
 		return cached;
 	}
 
-	const readPromise = readFile(sourceFilePath, { encoding: 'utf8' }).then(
-		(content) => content || '',
-		(error: unknown) => {
+	const readSourceFile = async (): Promise<string> => {
+		try {
+			return await readFile(sourceFilePath, { encoding: 'utf8' });
+		} catch (error) {
 			runCache.delete(sourceFilePath);
 			throw error;
-		},
-	);
+		}
+	};
+	const readPromise = readSourceFile();
 	runCache.set(sourceFilePath, readPromise);
 	return readPromise;
 };
@@ -69,7 +71,7 @@ const formatWithPrettier = async (
 		const prettierOptions: PrettierOptions = {
 			...resolvedConfig,
 			filepath,
-			...(typeof formatOption === 'string' ? { parser: formatOption } : {}),
+			...(typeof formatOption === 'string' && { parser: formatOption }),
 		};
 
 		return await prettier.format(content, prettierOptions);

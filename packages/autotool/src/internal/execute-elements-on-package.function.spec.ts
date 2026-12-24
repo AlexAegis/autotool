@@ -266,7 +266,7 @@ describe('executeElementsOnPackage', () => {
 		);
 
 		expect(rootResult.someDependencyChanged).toBe(true);
-		expect(rootResult.addedAutotoolPlugins.sort()).toEqual([
+		expect(rootResult.addedAutotoolPlugins.toSorted((a, b) => a.localeCompare(b))).toEqual([
 			'@org/autotool-plugin',
 			'@org/autotool-plugin-extra',
 			'autotool-plugin-ts',

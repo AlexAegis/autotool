@@ -1,6 +1,5 @@
 import { createMockLogger } from '@alexaegis/logging/mocks';
 import type {
-	AutotoolElementFileRemove,
 	ExecutorMap,
 	NormalizedAutotoolPluginOptions,
 	PackageManager,
@@ -24,7 +23,7 @@ describe('validateTargetsAreNotOutsideOfPackage', () => {
 	};
 
 	const dummyElement: PackageResolvedElement = {
-		element: { executor: 'fileRemove' } as AutotoolElementFileRemove,
+		element: { executor: 'fileRemove' },
 		sourcePlugin: { name: 'a' },
 		workspacePackage: rootWorkspacePackage,
 	};

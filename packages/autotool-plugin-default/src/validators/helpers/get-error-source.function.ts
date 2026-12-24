@@ -15,10 +15,12 @@ export const getErrorSourcesFromPackageElement = <Elements extends AutotoolEleme
 	for (const packageElement of packageElements) {
 		const candidatePlugins = packageElement.sourcePlugins ?? [packageElement.sourcePlugin];
 		for (const plugin of candidatePlugins) {
-			if (isNotNullish(plugin) && !seenPluginNames.has(plugin.name)) {
-				seenPluginNames.add(plugin.name);
-				sourcePlugins.push(plugin);
+			if (!isNotNullish(plugin) || seenPluginNames.has(plugin.name)) {
+				continue;
 			}
+
+			seenPluginNames.add(plugin.name);
+			sourcePlugins.push(plugin);
 		}
 	}
 
