@@ -44,13 +44,17 @@
 		"dist"
 	],
 	"engines": {
-		"node": ">=22.6.0"
+		"node": ">=24.0.0"
 	},
 	"scripts": {
+		"build": "turbo run build-lib_ --concurrency 16 --filter autotool",
+		"build-lib_": "vite build",
 		"lint:depcheck": "turbo run lint:depcheck_ --concurrency 16 --filter autotool",
 		"lint:depcheck_": "depcheck",
 		"lint:es": "turbo run lint:es_ --concurrency 16 --filter autotool",
-		"lint:es_": "eslint --max-warnings=0 --fix --no-error-on-unmatched-pattern .",
+		"lint:es:fix": "turbo run lint:es:fix_ --concurrency 16 --filter autotool",
+		"lint:es:fix_": "eslint --fix --no-error-on-unmatched-pattern .",
+		"lint:es_": "eslint --max-warnings=0 --no-error-on-unmatched-pattern .",
 		"lint:format": "turbo run lint:format_ --concurrency 16 --filter autotool",
 		"lint:format_": "prettier --cache-location .cache/prettier --plugin prettier-plugin-svelte --plugin prettier-plugin-tailwindcss --check .",
 		"lint:md": "turbo run lint:md_ --concurrency 16 --filter autotool",
@@ -60,11 +64,9 @@
 		"publint": "BUILD_REASON='publish' turbo run publint_ --concurrency 16 --filter autotool",
 		"publint_": "publint",
 		"test": "turbo run test_ --concurrency 16 --filter autotool",
-		"test_": "vitest --passWithNoTests --coverage --run",
 		"test:watch": "vitest --passWithNoTests --coverage",
+		"test_": "vitest --passWithNoTests --coverage --run",
 		"all": "BUILD_REASON='publish' turbo run all_ --concurrency 16 --filter autotool",
-		"build": "turbo run build-lib_ --concurrency 16 --filter autotool",
-		"build-lib_": "vite build",
 		"format": "turbo run format_ --concurrency 16 --filter autotool",
 		"format_": "prettier --cache-location .cache/prettier --plugin prettier-plugin-svelte --plugin prettier-plugin-tailwindcss --write ."
 	},
@@ -94,11 +96,11 @@
 		"microdiff": "^1.6.0"
 	},
 	"devDependencies": {
-		"@alexaegis/eslint-config-vitest": "^0.16.1",
-		"@alexaegis/ts": "^0.16.1",
-		"@alexaegis/vite": "^0.16.1",
-		"@alexaegis/vitest": "^0.16.1",
-		"@types/node": "^26.6.5",
+		"@alexaegis/eslint-config-vitest": "^0.18.3",
+		"@alexaegis/ts": "^0.18.3",
+		"@alexaegis/vite": "^0.18.3",
+		"@alexaegis/vitest": "^0.18.3",
+		"@types/node": "^24.19.2",
 		"@types/yargs": "17.0.35",
 		"publint": "^0.3.25",
 		"typescript": "^6.0.2",

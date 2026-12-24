@@ -25,13 +25,15 @@
 		"access": "public"
 	},
 	"engines": {
-		"node": ">=22.6.0"
+		"node": ">=24.0.0"
 	},
 	"scripts": {
 		"lint:depcheck": "turbo run lint:depcheck_ --concurrency 16 --filter autotool-plugin-example",
 		"lint:depcheck_": "depcheck",
 		"lint:es": "turbo run lint:es_ --concurrency 16 --filter autotool-plugin-example",
-		"lint:es_": "eslint --max-warnings=0 --fix --no-error-on-unmatched-pattern .",
+		"lint:es_": "eslint --max-warnings=0 --no-error-on-unmatched-pattern .",
+		"lint:es:fix": "turbo run lint:es:fix_ --concurrency 16 --filter autotool-plugin-example",
+		"lint:es:fix_": "eslint --fix --no-error-on-unmatched-pattern .",
 		"lint:format": "turbo run lint:format_ --concurrency 16 --filter autotool-plugin-example",
 		"lint:format_": "prettier --cache-location .cache/prettier --plugin prettier-plugin-svelte --plugin prettier-plugin-tailwindcss --check .",
 		"lint:md": "turbo run lint:md_ --concurrency 16 --filter autotool-plugin-example",
@@ -67,11 +69,11 @@
 		"ts-node": "^10.9.1"
 	},
 	"devDependencies": {
-		"@alexaegis/eslint-config-vitest": "^0.16.1",
-		"@alexaegis/ts": "^0.16.1",
-		"@alexaegis/vite": "^0.16.1",
-		"@alexaegis/vitest": "^0.16.1",
-		"@types/node": "^26.6.5",
+		"@alexaegis/eslint-config-vitest": "^0.18.3",
+		"@alexaegis/ts": "^0.18.3",
+		"@alexaegis/vite": "^0.18.3",
+		"@alexaegis/vitest": "^0.18.3",
+		"@types/node": "^24.19.2",
 		"vite": "^8.3.5",
 		"vitest": "^5.0.5"
 	}
