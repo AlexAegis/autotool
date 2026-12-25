@@ -225,6 +225,7 @@ describe('autotool (end-to-end workspace integration)', () => {
 	});
 
 	it('invokes package manager install with cwd and --ignore-scripts and skips in dry/dryish modes', async () => {
+		vi.stubEnv('INHERITED_VARIABLE', 'inherited');
 		await writeWorkspaceRoot(tempDir);
 		await writePlugin(
 			tempDir,
@@ -255,6 +256,7 @@ describe('autotool (end-to-end workspace integration)', () => {
 				stdio: 'inherit',
 				env: expect.objectContaining({
 					[AUTOTOOL_RECURSION_DEPTH_ENV]: '2',
+					INHERITED_VARIABLE: 'inherited',
 				}) as Record<string, string>,
 			}),
 		);

@@ -8,6 +8,7 @@ const withCheckedVariablesOnly = ({ env, ...options }: ExecFileSyncOptions) => (
 	env: {
 		AUTOTOOL_RECURSION_DEPTH: env?.['AUTOTOOL_RECURSION_DEPTH'],
 		YARN_ENABLE_SCRIPTS: env?.['YARN_ENABLE_SCRIPTS'],
+		INHERITED_VARIABLE: env?.['INHERITED_VARIABLE'],
 	},
 });
 
