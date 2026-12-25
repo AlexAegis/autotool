@@ -4,15 +4,10 @@ import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSyncMock } from '../../__mocks__/child_process.js';
 import { AUTOTOOL_RECURSION_DEPTH_ENV, autotool } from './autotool.function.js';
 
-const execFileSyncMock = vi.hoisted(() => vi.fn());
-
-vi.mock('node:child_process', () => {
-	return {
-		execFileSync: execFileSyncMock,
-	};
-});
+vi.mock('node:child_process');
 
 const writeWorkspaceRoot = async (rootDir: string) => {
 	await writeFile(join(rootDir, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
