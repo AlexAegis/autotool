@@ -80,20 +80,20 @@
 		"./readme": "./readme.md"
 	},
 	"dependencies": {
-		"@alexaegis/common": "^0.18.3",
-		"@alexaegis/fs": "^0.18.3",
-		"@alexaegis/logging": "^0.18.3",
-		"@alexaegis/match": "^0.18.3",
-		"@alexaegis/workspace-tools": "^0.18.3"
+		"@alexaegis/common": "^0.18.4",
+		"@alexaegis/fs": "^0.18.4",
+		"@alexaegis/logging": "^0.18.4",
+		"@alexaegis/match": "^0.18.4",
+		"@alexaegis/workspace-tools": "^0.18.4"
 	},
 	"peerDependencies": {
 		"prettier": "^3.0.0"
 	},
 	"devDependencies": {
-		"@alexaegis/eslint-config-vitest": "^0.18.3",
-		"@alexaegis/ts": "^0.18.3",
-		"@alexaegis/vite": "^0.18.3",
-		"@alexaegis/vitest": "^0.18.3",
+		"@alexaegis/eslint-config-vitest": "^0.18.4",
+		"@alexaegis/ts": "^0.18.4",
+		"@alexaegis/vite": "^0.18.4",
+		"@alexaegis/vitest": "^0.18.4",
 		"@types/node": "^24.19.2",
 		"publint": "^0.3.25",
 		"typescript": "^6.0.2",
